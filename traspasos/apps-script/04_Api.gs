@@ -211,7 +211,8 @@ function apiHistorial(token, f) {
     const dest = String(f.destino || '').toUpperCase(), orig = String(f.origen || '').toUpperCase(), est = String(f.estatus || '').toUpperCase();
     const txt = _norm(f.texto || '');
     // Si la búsqueda llega a fechas ya archivadas, también se busca en el archivo.
-    const base = desde < _corteArchivo().fecha ? _traspasos().concat(_traspasosArchivados()) : _traspasos();
+    const conArchivo = typeof _corteArchivo === 'function' && desde < _corteArchivo().fecha;
+    const base = conArchivo ? _traspasos().concat(_traspasosArchivados()) : _traspasos();
     const lista = base.filter(function (t) {
       if (t.estatus === 'ELIMINADO' && !c.admin) return false;
       const fe = String(t.fecha || '').slice(0, 10);

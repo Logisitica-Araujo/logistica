@@ -130,6 +130,14 @@ function _id(pref) {
 }
 
 /** Respuesta estándar para la página: {ok, datos} o {ok:false, error}. */
+/* ---------- Modo mantenimiento (mientras se archiva lo viejo; ver 10_Archivo.gs) ---------- */
+const MANT_MSG = 'MANTENIMIENTO: estamos archivando lo viejo para que la página siga rápida. Espera un minuto y vuelve a intentar; no se guardó nada.';
+function _enMantenimiento() { try { return !!CacheService.getScriptCache().get('mantenimiento'); } catch (e) { return false; } }
+function _mantenimiento(on) {
+  const c = CacheService.getScriptCache();
+  if (on) c.put('mantenimiento', '1', 600); else c.remove('mantenimiento');
+}
+
 function _api(fn) {
   try { return { ok: true, datos: fn() }; }
   catch (e) { return { ok: false, error: String(e && e.message ? e.message : e) }; }

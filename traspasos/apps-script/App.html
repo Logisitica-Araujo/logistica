@@ -191,8 +191,16 @@ function arrancar() {
 function seguir() {
   var tk = leer('token');
   if (!tk) return pantallaEntrada();
+  $('#view').innerHTML = '<div class="cargando">Entrando…</div>';
   srv('apiReanudar', tk).then(function (d) { S.token = tk; aplicarSesion(d.ctx, d.cat); })
-    .catch(function (e) { if (/Elige tu área otra vez/.test(e.message)) return; borrar('token'); pantallaEntrada(); });
+    .catch(function (e) {
+      // Solo se sale si la sesión de verdad terminó (eso ya lo hace srv con SESION_EXPIRADA / área que ya no existe).
+      // Cualquier otro error (servidor ocupado, sin internet, un archivo que falta…) NO borra la sesión: se puede reintentar.
+      if (/SESION_EXPIRADA|Elige tu área otra vez/.test(e.message) || !leer('token')) return;
+      $('#view').innerHTML = '<div class="entrada"><h1>Traspasos</h1><div class="feedback err">No se pudo abrir tu sesión: ' + esc(e.message) + '</div>' +
+        '<div class="row" style="margin-top:12px"><button class="btn primary" type="button" onclick="seguir()">↻ Reintentar</button>' +
+        '<button class="btn ghost" type="button" onclick="borrar(\'token\');pantallaEntrada()">Entrar de nuevo</button></div></div>';
+    });
 }
 
 function pantallaEntrada(msg, pinPara) {
@@ -344,9 +352,14 @@ function refrescar(inicial, soloSiCambio) {
     avisarSolicitudes(d.solicitudes || [], inicial);
     if (!S.noVistos && !(d.solicitudes || []).length) document.title = 'Traspasos';
     var ae = document.activeElement;
+    S.errDatos = null;
     if (!inicial && ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName) && ae.value) renderHeader();
     else render();
-  }).catch(function (e) { if (inicial) toast(e.message); });
+  }).catch(function (e) {
+    // Si no se pudieron traer los traspasos, se dice en grande (no solo un mensaje que se va).
+    if (inicial || !S.data || !S.data.ver) { S.errDatos = e.message; render(); }
+    if (inicial) toast(e.message);
+  });
 }
 /** Administradores: suena y avisa cuando llega una solicitud nueva (cancelación o cambio de destino),
  *  aunque estén trabajando como su área. El número sale en el botón "Modo administrador". */
@@ -411,7 +424,9 @@ function render() {
     v = me() === 'REC' ? vRecepcion()
       : (S.tab === 'botican' || S.tab === 'domicilio') ? vBotican() : S.tab === 'nuevo' ? vNuevo() : S.tab === 'escaner' ? vEscaner() : S.tab === 'paq' ? vPaqueteria() : vBandeja();
   }
-  $('#view').innerHTML = (v.indexOf('<h1') >= 0 ? eventosHTML() : '') + v;
+  var aviso = S.errDatos ? '<div class="feedback err" style="margin-bottom:14px"><b>No se pudieron cargar los traspasos.</b> ' + esc(S.errDatos) +
+    ' <button class="btn" type="button" data-a="actualizar" style="margin-left:8px">↻ Reintentar</button></div>' : '';
+  $('#view').innerHTML = aviso + (v.indexOf('<h1') >= 0 ? eventosHTML() : '') + v;
   pintarCodigos($('#view'));
   renderModal();
   var si = $('#scanin') || $('#crea-cod') || $('#gest-cod') || $('#recv-cod') || $('#rec-cod') || $('#recin') || $('#cajain') || $('#bgest-cod') || $('#botin');
@@ -798,7 +813,7 @@ function etiquetaHTML(t, b, rp, pantalla) {
  */
 var PUNTO = 0.125;
 /** Versión de la página (sale en ❓ Ayuda). Sirve para saber si ya se publicó lo último. */
-var VERSION_PAGINA = '2026-12-02 · fondos de química y eventos';
+var VERSION_PAGINA = '2026-12-02 · sesión estable';
 function bcHTML(code, anchoMm, altoMm) {
   return '<div class="bcw"><svg class="bc" data-code="' + esc(code) + '" data-w="' + anchoMm + '" data-h="' + altoMm + '"></svg></div>';
 }

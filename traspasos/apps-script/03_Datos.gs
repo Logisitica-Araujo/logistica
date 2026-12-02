@@ -414,10 +414,18 @@ function _buscarT(folio) {
   for (let i = lista.length - 1; i >= 0; i--) {
     if (R.limpio(lista[i].folio) === f) return lista[i];
   }
-  return _buscarArchivado(f);       // ¿ya se archivó? (solo consulta)
+  return typeof _buscarArchivado === 'function' ? _buscarArchivado(f) : null;       // ¿ya se archivó? (solo consulta)
 }
 
 /** Cambia columnas de un traspaso (por nombre de encabezado) y marca la hora. */
+/** Movimientos de un folio: los recientes y, si existe la hoja ARCH_Movimientos, también los archivados. */
+function _movsDe(folio) {
+  const k = String(folio || '').trim();
+  let m = _tb(TR.H.MOV).donde('Folio', k);
+  if (_libro().getSheetByName('ARCH_Movimientos')) m = _tb('ARCH_Movimientos').donde('Folio', k).concat(m);
+  return m;
+}
+
 function _actualizarT(t, cambios) {
   if (t.archivado) throw new Error(t.folio + ' está archivado (se terminó hace meses): ya no se puede modificar.');
   cambios['Última actualización'] = _ahoraTxt();

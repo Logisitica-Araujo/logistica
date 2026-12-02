@@ -16,14 +16,7 @@ const ARCH = {
   'RES_Traspasos': 'ARCH_Traspasos', 'RES_Movimientos': 'ARCH_Movimientos', 'RES_Avisos': 'ARCH_Avisos',
   'RES_Escaneos': 'ARCH_Escaneos', 'RES_Etiquetas': 'ARCH_Etiquetas', 'RES_Sesiones': 'ARCH_Sesiones'
 };
-const MANT_MSG = 'MANTENIMIENTO: estamos archivando lo viejo para que la página siga rápida. Espera un minuto y vuelve a intentar; no se guardó nada.';
-
-/** Modo mantenimiento: mientras está activo, ninguna petición de la página entra (ver _ctx). */
-function _enMantenimiento() { try { return !!CacheService.getScriptCache().get('mantenimiento'); } catch (e) { return false; } }
-function _mantenimiento(on) {
-  const c = CacheService.getScriptCache();
-  if (on) c.put('mantenimiento', '1', 600); else c.remove('mantenimiento');
-}
+// _enMantenimiento(), _mantenimiento() y MANT_MSG están en 01_Config.gs (la página los usa en cada clic).
 
 function _corteArchivo() {
   const meses = Math.max(1, Number(_ajuste('archivar_meses', 6)) || 6);
@@ -162,11 +155,4 @@ function _traspasosArchivados() {
   if (!_hayArchivo(ARCH['RES_Traspasos'])) return [];
   return _tb(ARCH['RES_Traspasos']).filas().map(_tObj).filter(function (t) { return t.folio; })
     .map(function (t) { t.archivado = true; return t; });
-}
-/** Movimientos de un folio: los recientes y, si hay, los archivados. */
-function _movsDe(folio) {
-  const k = String(folio || '').trim();
-  let m = _tb(TR.H.MOV).donde('Folio', k);
-  if (_hayArchivo(ARCH['RES_Movimientos'])) m = _tb(ARCH['RES_Movimientos']).donde('Folio', k).concat(m);
-  return m;
 }
