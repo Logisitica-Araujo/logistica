@@ -66,7 +66,8 @@ function apiVersiones() {
     '07_Recepcion': typeof __V07 !== 'undefined' ? __V07 : '',
     '08_Botican': typeof __V08 !== 'undefined' ? __V08 : '',
     '09_Domicilio': typeof __V09 !== 'undefined' ? __V09 : '',
-    '10_Archivo': typeof __V10 !== 'undefined' ? __V10 : ''
+    '10_Archivo': typeof __V10 !== 'undefined' ? __V10 : '',
+    '11_Fondos': typeof __V11 !== 'undefined' ? __V11 : ''
   }; });
 }
 
@@ -862,4 +863,4 @@ function apiAdminResolver(token, idSolicitud, aprobar, comentario) {
 }
 
 /* Versión del paquete (detector de archivos desactualizados) */
-var __V04 = '2026-12-02d';
+var __V04 = '2026-12-02f';
