@@ -141,6 +141,7 @@ function instalar() {
 
   // 5) Cajas para Morelia y revisión automática de guías en "Operaciones"
   if (_crearHojaCajas()) hechos.push('Se creó la hoja RES_Cajas (cajas para Morelia).');
+  if (_crearHojaFechas()) hechos.push('Se creó la hoja CAT_FechasEspeciales (avisos de eventos: fiesta de fin de año, Día del Químico…). Agrega ahí tus fechas.');
   if (_crearHojaRutas()) hechos.push('Se creó la hoja CAT_RutasRecoleccion (rutas y horarios de recolección): edítala para cambiar la sección "Rutas de recolección" sin tocar el código.');
   if (_crearHojaRecolBotican()) hechos.push('Se creó la hoja RES_RecoleccionesBotican (acuses de recolección de pedidos Botican).');
   ['Tipo', 'Se dejó en', 'Estado', 'Editado'].forEach(function (h) { if (_agregarColumna(TR.H.BOTICAN, h)) hechos.push('Columna "' + h + '" agregada en RES_RecoleccionesBotican.'); });
@@ -225,6 +226,32 @@ function _crearHojaImpresoras() {
 }
 
 /** Hoja CAT_RutasRecoleccion: horarios y paradas de las rutas (la página la lee; solo administradores la editan). */
+/** Fechas especiales: avisos con cuenta regresiva arriba de la página y, si se quiere, un fondo especial ese día. */
+const FECHAS_ENC = ['Fecha', 'Avisar desde', 'Cada año', 'Título', 'Mensaje', 'Emoji', 'Liga (opcional)', 'Fondo ese día', 'Activo'];
+function _crearHojaFechas() {
+  const ss = _libro(), nombre = 'CAT_FechasEspeciales';
+  if (ss.getSheetByName(nombre)) return false;
+  const sh = ss.insertSheet(nombre);
+  sh.getRange(1, 1).setValue(nombre + '  —  CATÁLOGO · Avisos de eventos en la página (franja arriba con cuenta regresiva y en la bienvenida). ' +
+    'Fecha = el día del evento · Avisar desde = desde cuándo se muestra · Cada año SI = se repite (ej. Día del Químico) · ' +
+    'Fondo ese día (opcional): azul, puntos, oscuro, lab, noche, molec, tabla, fiesta.');
+  sh.getRange(2, 1, 1, FECHAS_ENC.length).setValues([FECHAS_ENC]);
+  sh.getRange(3, 1, 2, FECHAS_ENC.length).setValues([
+    ['2026-12-11', '2026-12-01', 'NO', 'Fiesta de fin de año', 'Es tiempo de ¡CELEBRAR! Viernes 11 de diciembre, 1:00 p.m. · Casa De Las Tías Restaurant, Jesús A. Flores #28, Col. Observatorio, Miguel Hidalgo (esquina González Calderón, a dos cuadras de la Prepa 4). ¡Seamos puntuales!',
+     '🎉', 'https://www.google.com/maps/search/?api=1&query=Jes%C3%BAs+A.+Flores+28,+Observatorio,+Miguel+Hidalgo,+CDMX', 'fiesta', 'SI'],
+    ['2026-12-01', '2026-12-01', 'SI', '¡Feliz Día del Químico!', 'Gracias a todos los químicos de FADERMEX y Botican por su trabajo de cada día.', '🧪', '', 'lab', 'SI']
+  ]);
+  try {
+    sh.setTabColor('#0B2E5C'); sh.setFrozenRows(2);
+    sh.getRange(1, 1, 1, FECHAS_ENC.length).merge().setWrap(true).setFontWeight('bold');
+    sh.setRowHeight(1, 48);
+    sh.getRange(2, 1, 1, FECHAS_ENC.length).setBackground('#0B2E5C').setFontColor('#FFFFFF').setFontWeight('bold');
+    sh.getRange(3, 1, 200, 2).setNumberFormat('yyyy-mm-dd');
+  } catch (e) { }
+  __TB = {}; _tbRenovar();
+  return true;
+}
+
 function _crearHojaRutas() {
   const ss = _libro();
   if (ss.getSheetByName(TR.H.RUTAS)) return false;

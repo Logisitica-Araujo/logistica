@@ -22,7 +22,8 @@ function leer(k) { try { return localStorage.getItem('trasp_' + k); } catch (e) 
  * La etiqueta "NUEVO" se quita sola cuando la persona lo usa (visto('id')) o al pasar `dias` (21 por omisión).
  * La bienvenida del día también lista lo nuevo. `para`: quién lo ve (función con el área; vacío = todos). */
 var NOVEDADES = [
-  { id: 'fondos', desde: '2026-12-02', txt: '🎨 Elige el fondo de esta computadora (también hay modo oscuro).' },
+  { id: 'fondos', desde: '2026-12-02', txt: '🎨 Elige el fondo de esta computadora: Laboratorio, Moléculas, Tabla periódica, modo oscuro y más.' },
+  { id: 'eventos', desde: '2026-12-02', txt: '📅 Avisos de eventos de la empresa, con cuenta regresiva, arriba de la página.' },
   { id: 'actualizar', desde: '2026-11-20', txt: '↻ Botón Actualizar: refresca la pantalla sin F5.' },
   { id: 'centro', desde: '2026-11-27', txt: '🖨 Centro de Impresión nuevo: todas las áreas en una lista e imprime varias juntas.', para: function (a) { return a === 'REC'; } },
   { id: 'vercomo', desde: '2026-11-25', txt: '👁 "Ver como": entra a cualquier área para revisar o corregir.', para: function () { return S.ctx && S.ctx.puedeAdmin; } },
@@ -43,13 +44,42 @@ function visto(id) { if (novedad(id)) guardar('visto_' + id, '1'); }
 function novedadesActivas() { return NOVEDADES.filter(function (n) { return novedad(n.id); }); }
 
 /* ---------- 🎨 Fondo de esta computadora (se guarda solo aquí) ---------- */
-var FONDOS = [['azul', 'Azul FADERMEX'], ['menta', 'Menta'], ['lavanda', 'Lavanda'], ['durazno', 'Durazno'], ['puntos', 'Puntitos'], ['rayas', 'Rayas suaves'], ['oscuro', 'Modo oscuro']];
+var FONDOS = [['azul', 'Azul FADERMEX'], ['puntos', 'Puntitos'], ['oscuro', 'Modo oscuro'], ['lab', '🧪 Laboratorio'], ['noche', '🌙 Laboratorio de noche'],
+  ['molec', '🧬 Moléculas'], ['tabla', '⚛️ Tabla periódica'], ['fiesta', '🎄 Fiesta FADERMEX']];
+var FONDOS_OSCUROS = { oscuro: 1, noche: 1, fiesta: 1 };
 function aplicarFondo(k, guardarlo) {
-  if (!FONDOS.some(function (f) { return f[0] === k; })) k = 'azul';
+  if (!FONDOS.some(function (f) { return f[0] === k; })) k = 'azul';       // los que se quitaron (menta, lavanda…) regresan al azul
   document.documentElement.setAttribute('data-fondo', k);
+  document.documentElement.classList.toggle('ui-oscura', !!FONDOS_OSCUROS[k]);
   if (guardarlo) { try { localStorage.setItem('trasp_fondo', k); } catch (e) { } }
 }
 aplicarFondo(leer('fondo') || 'azul', false);
+/* ---------- 📅 Fechas especiales (hoja CAT_FechasEspeciales) ---------- */
+function hoyISO() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+/** Eventos que se avisan hoy: entre "Avisar desde" y la fecha. Los de "Cada año" se repiten. */
+function eventosHoy() {
+  var hoy = hoyISO(), anio = hoy.slice(0, 4);
+  return ((S.cat && S.cat.fechas) || []).map(function (e) {
+    var f = e.anual ? anio + e.fecha.slice(4) : e.fecha, d = e.anual ? anio + e.desde.slice(4) : e.desde;
+    if (d > f) d = f;
+    var faltan = Math.round((new Date(f + 'T12:00:00') - new Date(hoy + 'T12:00:00')) / 86400000);
+    return { e: e, fecha: f, desde: d, faltan: faltan };
+  }).filter(function (x) { return hoy >= x.desde && hoy <= x.fecha; }).sort(function (a, b) { return a.faltan - b.faltan; });
+}
+function textoFaltan(n) { return n === 0 ? '¡Es hoy!' : n === 1 ? 'Mañana' : 'Faltan ' + n + ' días'; }
+function eventosHTML() {
+  return eventosHoy().filter(function (x) { return leer('evcerrado_' + x.e.titulo) !== hoyISO(); }).map(function (x) {
+    return '<div class="evento"><span class="ico">' + esc(x.e.emoji) + '</span><div class="t"><b>' + esc(x.e.titulo) + '</b>' + (x.e.msg ? '<div class="m">' + esc(x.e.msg) + '</div>' : '') +
+      (x.e.liga ? '<div class="m"><a href="' + esc(x.e.liga) + '" target="_blank" rel="noopener">📍 Ver en el mapa</a></div>' : '') + '</div>' +
+      '<span class="cd">' + textoFaltan(x.faltan) + '</span><button class="x" type="button" data-a="evcerrar" data-v="' + esc(x.e.titulo) + '" title="Ocultar por hoy" aria-label="Ocultar por hoy">✕</button></div>';
+  }).join('');
+}
+/** El día del evento, si tiene "Fondo ese día", se pone solo (no cambia lo que eligió la computadora). */
+function fondoDelDia() {
+  var x = eventosHoy().filter(function (x) { return x.faltan === 0 && x.e.fondo; })[0];
+  if (x) aplicarFondo(x.e.fondo, false);
+}
+
 function fondoHTML() {
   var act = document.documentElement.getAttribute('data-fondo') || 'azul';
   return '<div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2 style="margin:0">🎨 Elige el fondo de esta computadora</h2>' +
@@ -233,6 +263,7 @@ function aplicarSesion(ctx, cat) {
   S.wiz = wizNuevo();
   S.hist = nuevoHist();
   $('#hdr').hidden = false;
+  fondoDelDia();
   render();
   refrescar(true);
   iniciarPoll();
@@ -271,6 +302,7 @@ function bienvenidaHTML() {
     '<div class="fecha">' + DIAS_L[d.getDay()] + ' ' + d.getDate() + ' de ' + MESES_L[d.getMonth()] + '</div>' +
     (nada ? '<div class="muted" style="font-size:15px">No tienes nada pendiente. ¡Bandeja al día! 🙌</div>'
           : '<div class="muted" style="font-size:15px">Así empieza tu día:</div><div class="res">' + res.map(function (r) { return '<span class="r"><b>' + r[0] + '</b>' + r[1] + ' ' + r[2] + '</span>'; }).join('') + '</div>') +
+    eventosHoy().map(function (x) { return '<div class="evb">' + esc(x.e.emoji) + ' <b>' + esc(x.e.titulo) + '</b> · ' + textoFaltan(x.faltan) + '</div>'; }).join('') +
     (function () { var nv = novedadesActivas(); return nv.length ? '<div class="novs"><b>✨ Nuevo en Traspasos</b>' + nv.map(function (n) { return '<div>' + esc(n.txt) + '</div>'; }).join('') + '</div>' : ''; })() +
     '<div style="margin-top:22px"><button class="btn primary empezar" type="button" data-a="cerrar">¡Empezar! 🚀</button></div></div>';
 }
@@ -379,7 +411,7 @@ function render() {
     v = me() === 'REC' ? vRecepcion()
       : (S.tab === 'botican' || S.tab === 'domicilio') ? vBotican() : S.tab === 'nuevo' ? vNuevo() : S.tab === 'escaner' ? vEscaner() : S.tab === 'paq' ? vPaqueteria() : vBandeja();
   }
-  $('#view').innerHTML = v;
+  $('#view').innerHTML = (v.indexOf('<h1') >= 0 ? eventosHTML() : '') + v;
   pintarCodigos($('#view'));
   renderModal();
   var si = $('#scanin') || $('#crea-cod') || $('#gest-cod') || $('#recv-cod') || $('#rec-cod') || $('#recin') || $('#cajain') || $('#bgest-cod') || $('#botin');
@@ -766,7 +798,7 @@ function etiquetaHTML(t, b, rp, pantalla) {
  */
 var PUNTO = 0.125;
 /** Versión de la página (sale en ❓ Ayuda). Sirve para saber si ya se publicó lo último. */
-var VERSION_PAGINA = '2026-12-02 · novedades';
+var VERSION_PAGINA = '2026-12-02 · fondos de química y eventos';
 function bcHTML(code, anchoMm, altoMm) {
   return '<div class="bcw"><svg class="bc" data-code="' + esc(code) + '" data-w="' + anchoMm + '" data-h="' + altoMm + '"></svg></div>';
 }
@@ -1694,6 +1726,7 @@ document.addEventListener('click', function (e) {
     case 'actualizar': visto('actualizar'); return actualizarPantalla();
     case 'fondoabrir': visto('fondos'); S.modal = { fondo: true }; break;
     case 'fondoset': aplicarFondo(v, true); break;
+    case 'evcerrar': visto('eventos'); guardar('evcerrado_' + v, hoyISO()); break;
     case 'botlleva': if (v) visto('pasasuc'); S.bot.suc = v; S.bot.gestor = null; S.bot.gestorId = null; S.bot.sel = {}; S.bot.fb = null; break;
     case 'botcambiar': S.bot.gestor = null; S.bot.gestorId = null; S.bot.sel = {}; S.bot.fb = null; break;
     case 'botconf': return botConfirmar();

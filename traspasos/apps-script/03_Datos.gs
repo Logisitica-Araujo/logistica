@@ -79,6 +79,18 @@ function _esAdmin(email) {
   });
 }
 
+/** Eventos de CAT_FechasEspeciales (la página decide cuáles mostrar según la fecha de hoy). */
+function _fechasEspeciales() {
+  try {
+    if (!_libro().getSheetByName('CAT_FechasEspeciales')) return [];
+    return _tb('CAT_FechasEspeciales').filas().filter(function (f) { return _activo(f['Activo']) && String(f['Título'] || '').trim(); }).map(function (f) {
+      return { fecha: String(_txt(f['Fecha'])).slice(0, 10), desde: String(_txt(f['Avisar desde']) || _txt(f['Fecha'])).slice(0, 10), anual: _si(f['Cada año']),
+               titulo: String(f['Título']).trim(), msg: String(f['Mensaje'] || '').trim(), emoji: String(f['Emoji'] || '📅').trim(),
+               liga: String(f['Liga (opcional)'] || '').trim(), fondo: String(f['Fondo ese día'] || '').trim().toLowerCase() };
+    }).filter(function (e) { return /^\d{4}-\d{2}-\d{2}$/.test(e.fecha); });
+  } catch (e) { return []; }
+}
+
 function _catalogos() {
   const A = _areas();
   const areas = Object.keys(A).map(function (id) {
@@ -118,6 +130,7 @@ function _catalogos() {
     impresoras: _impresoras(),
     enviosOf: _enviosOficinas().lista,
     rutas: _rutasRecoleccion(),
+    fechas: _fechasEspeciales(),
     rutasNotas: [_ajuste('rutas_nota_coapa', ''), _ajuste('rutas_nota_ecatepec', ''), _ajuste('rutas_nota_viernes', '')]
       .map(function (x) { return String(x || '').trim(); }).filter(Boolean)
   };
