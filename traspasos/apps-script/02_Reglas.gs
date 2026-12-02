@@ -218,3 +218,6 @@ function TR_REGLAS() {
 }
 
 var R = TR_REGLAS();
+
+/* Versión del paquete (detector de archivos desactualizados) */
+var __V02 = '2026-12-02c';

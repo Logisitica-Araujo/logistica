@@ -311,3 +311,6 @@ function apiSincronizar(token) {
     return { actualizados: r.n, omitidos: r.omitidos };
   });
 }
+
+/* Versión del paquete (detector de archivos desactualizados) */
+var __V06 = '2026-12-02c';

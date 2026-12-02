@@ -203,3 +203,6 @@ function _crearHojaRecolDomicilio() {
   __TB = {};
   return true;
 }
+
+/* Versión del paquete (detector de archivos desactualizados) */
+var __V09 = '2026-12-02c';

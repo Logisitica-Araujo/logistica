@@ -257,6 +257,29 @@ function entrar(area, pin) {
   });
 }
 
+/* ---------- Detector de archivos desactualizados (solo lo ven los administradores) ----------
+ * Cada archivo trae la versión del paquete. Si en Apps Script alguno es viejo o falta, se dice cuál. */
+var PAQUETE = '2026-12-02c';
+function revisarArchivos() {
+  if (!S.ctx || !S.ctx.puedeAdmin) return;
+  var malos = [];
+  var est = getComputedStyle(document.documentElement).getPropertyValue('--paquete').replace(/["' ]/g, '');
+  if (est !== PAQUETE) malos.push('Estilos.html');
+  srv('apiVersiones').then(function (v) {
+    Object.keys(v).forEach(function (k) { if (v[k] !== PAQUETE) malos.push(k + '.gs'); });
+    mostrarDesactualizados(malos);
+  }).catch(function () { malos.push('04_Api.gs'); mostrarDesactualizados(malos); });
+}
+function mostrarDesactualizados(malos) {
+  S.desact = malos.length ? malos : null;
+  render();
+}
+function avisoDesactHTML() {
+  if (!S.desact || !S.ctx || !S.ctx.puedeAdmin) return '';
+  return '<div class="feedback warn" style="margin-bottom:14px"><b>⚠ Apps Script desactualizado (solo lo ven administradores).</b> Estos archivos faltan o son de una versión vieja: <b>' + esc(S.desact.join(', ')) +
+    '</b>. Pégalos completos (Ctrl + A, Ctrl + V), guarda con Ctrl + S y publica una <b>Nueva versión</b>.</div>';
+}
+
 function aplicarSesion(ctx, cat) {
   S.ctx = ctx; S.cat = cat; S.A = {}; S.E = {}; S.EC = {};
   cat.areas.forEach(function (a) { S.A[a.id] = a; });
@@ -274,6 +297,7 @@ function aplicarSesion(ctx, cat) {
   fondoDelDia();
   render();
   refrescar(true);
+  setTimeout(revisarArchivos, 1500);
   iniciarPoll();
 }
 
@@ -426,7 +450,7 @@ function render() {
   }
   var aviso = S.errDatos ? '<div class="feedback err" style="margin-bottom:14px"><b>No se pudieron cargar los traspasos.</b> ' + esc(S.errDatos) +
     ' <button class="btn" type="button" data-a="actualizar" style="margin-left:8px">↻ Reintentar</button></div>' : '';
-  $('#view').innerHTML = aviso + (v.indexOf('<h1') >= 0 ? eventosHTML() : '') + v;
+  $('#view').innerHTML = avisoDesactHTML() + aviso + (v.indexOf('<h1') >= 0 ? eventosHTML() : '') + v;
   pintarCodigos($('#view'));
   renderModal();
   var si = $('#scanin') || $('#crea-cod') || $('#gest-cod') || $('#recv-cod') || $('#rec-cod') || $('#recin') || $('#cajain') || $('#bgest-cod') || $('#botin');
@@ -813,7 +837,7 @@ function etiquetaHTML(t, b, rp, pantalla) {
  */
 var PUNTO = 0.125;
 /** Versión de la página (sale en ❓ Ayuda). Sirve para saber si ya se publicó lo último. */
-var VERSION_PAGINA = '2026-12-02 · sesión estable';
+var VERSION_PAGINA = '2026-12-02c · detector de archivos';
 function bcHTML(code, anchoMm, altoMm) {
   return '<div class="bcw"><svg class="bc" data-code="' + esc(code) + '" data-w="' + anchoMm + '" data-h="' + altoMm + '"></svg></div>';
 }

@@ -264,3 +264,6 @@ function alertarSinSalida() {
     return nuevos.length;
   });
 }
+
+/* Versión del paquete (detector de archivos desactualizados) */
+var __V07 = '2026-12-02c';

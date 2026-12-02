@@ -312,3 +312,6 @@ function _ajuste(clave, porDefecto) {
   if (v === '' || v == null || _norm(v) === 'pendiente') return porDefecto;
   return v;
 }
+
+/* Versión del paquete (detector de archivos desactualizados) */
+var __V01 = '2026-12-02c';

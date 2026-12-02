@@ -341,3 +341,6 @@ function _detalleBotican(id, c) {
     })
   };
 }
+
+/* Versión del paquete (detector de archivos desactualizados) */
+var __V08 = '2026-12-02c';

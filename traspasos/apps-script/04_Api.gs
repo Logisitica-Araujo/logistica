@@ -54,6 +54,22 @@ function apiInicio() {
   });
 }
 
+/** Detector: qué versión tiene cada archivo .gs pegado en Apps Script ('' = falta o es viejo). */
+function apiVersiones() {
+  return _api(function () { return {
+    '01_Config': typeof __V01 !== 'undefined' ? __V01 : '',
+    '02_Reglas': typeof __V02 !== 'undefined' ? __V02 : '',
+    '03_Datos': typeof __V03 !== 'undefined' ? __V03 : '',
+    '04_Api': typeof __V04 !== 'undefined' ? __V04 : '',
+    '05_Instalar': typeof __V05 !== 'undefined' ? __V05 : '',
+    '06_Cajas': typeof __V06 !== 'undefined' ? __V06 : '',
+    '07_Recepcion': typeof __V07 !== 'undefined' ? __V07 : '',
+    '08_Botican': typeof __V08 !== 'undefined' ? __V08 : '',
+    '09_Domicilio': typeof __V09 !== 'undefined' ? __V09 : '',
+    '10_Archivo': typeof __V10 !== 'undefined' ? __V10 : ''
+  }; });
+}
+
 /** Elegir el área de esta computadora (o "Administración"). */
 function apiEntrar(area, dispositivo, pin) {
   return _api(function () {
@@ -843,3 +859,6 @@ function apiAdminResolver(token, idSolicitud, aprobar, comentario) {
     return true;
   });
 }
+
+/* Versión del paquete (detector de archivos desactualizados) */
+var __V04 = '2026-12-02c';

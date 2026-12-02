@@ -400,3 +400,6 @@ function _agregarColumna(hoja, nombre) {
   __TB = {}; _tbRenovar();
   return true;
 }
+
+/* Versión del paquete (detector de archivos desactualizados) */
+var __V05 = '2026-12-02c';

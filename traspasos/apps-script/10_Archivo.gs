@@ -156,3 +156,6 @@ function _traspasosArchivados() {
   return _tb(ARCH['RES_Traspasos']).filas().map(_tObj).filter(function (t) { return t.folio; })
     .map(function (t) { t.archivado = true; return t; });
 }
+
+/* Versión del paquete (detector de archivos desactualizados) */
+var __V10 = '2026-12-02c';

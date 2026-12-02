@@ -331,7 +331,7 @@ function _ctx(token) {
   if (Date.now() > Number(d[3])) throw new Error('SESION_EXPIRADA');
   const yo = _email();
   if (yo && yo !== d[0]) throw new Error('SESION_EXPIRADA');
-  if (_enMantenimiento()) throw new Error(MANT_MSG);
+  if (typeof _enMantenimiento === 'function' && _enMantenimiento()) throw new Error(MANT_MSG);
   // Los poderes de administrador solo existen en el modo Administración.
   // Si un administrador entra como su área, trabaja como cualquier usuario.
   const admin = d[1] === TR.AREA_ADMIN && d[2] === '1' && _esAdmin(d[0]);
@@ -593,3 +593,6 @@ function _registrarSinCredencial(nombre, num, area) {
   });
   return { nombre: nombre, num: String(num) };
 }
+
+/* Versión del paquete (detector de archivos desactualizados) */
+var __V03 = '2026-12-02c';
