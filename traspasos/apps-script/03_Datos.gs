@@ -103,7 +103,7 @@ function _avatarDe(email, area) {
     });
     // Primero el que coincide con el correo (la persona), luego el del área
     f.sort(function (x, y) { return (String(y['Correo o área']).toLowerCase() === e) - (String(x['Correo o área']).toLowerCase() === e); });
-    return f.length ? { img: _imagen(String(f[0]['Imagen'] || '').trim()), nombre: String(f[0]['Nombre'] || '').trim() } : null;
+    return f.length ? { img: _imagen(String(f[0]['Imagen'] || '').trim(), true), nombre: String(f[0]['Nombre'] || '').trim() } : null;
   } catch (err) { return null; }
 }
 
@@ -232,18 +232,30 @@ function _enviosOficinas() {
  */
 function _logo() { return _imagen(String(_ajuste('logo_empresa', '') || '').trim()); }
 /** Imagen para la página: si es un link de Drive se convierte (y se guarda 6 h en memoria); si es data:/https, tal cual. */
-function _imagen(v) {
+function _imagen(v, chica) {
   if (!v) return '';
   const esDrive = /drive\.google\.com|docs\.google\.com|googleusercontent\.com/i.test(v);
   const m = v.match(/(?:\/d\/|[?&]id=)([-\w]{20,})/);
   if (!esDrive || !m) return v;
   const id = m[1];
   const cache = CacheService.getScriptCache();
-  const k = 'logo_' + id;
+  const k = (chica ? 'mini_' : 'logo_') + id;
   const ya = cache.get(k);
   if (ya) return ya;
   try {
-    const b = DriveApp.getFileById(id).getBlob();
+    const archivo = DriveApp.getFileById(id);
+    // Avatares: la miniatura que genera Drive (pocos KB) en lugar de la foto completa → la página no se hace pesada.
+    if (chica) {
+      try {
+        const t = archivo.getThumbnail();
+        if (t && t.getBytes().length) {
+          const u = 'data:' + (t.getContentType() || 'image/png') + ';base64,' + Utilities.base64Encode(t.getBytes());
+          if (u.length < 95000) cache.put(k, u, 21600);
+          return u;
+        }
+      } catch (e) { }
+    }
+    const b = archivo.getBlob();
     const uri = 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes());
     if (uri.length < 95000) cache.put(k, uri, 21600);      // 6 h en memoria
     return uri;
@@ -612,4 +624,4 @@ function _registrarSinCredencial(nombre, num, area) {
 }
 
 /* Versión del paquete (detector de archivos desactualizados) */
-var __V03 = '2026-12-02d';
+var __V03 = '2026-12-02e';
