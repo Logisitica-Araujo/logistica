@@ -166,7 +166,7 @@ var __TB = {};
  * consultan en CADA clic. Se guardan 10 min en la memoria del servidor. Se renuevan solos cuando:
  * la página escribe en ellos, alguien edita una hoja CAT_ / CFG_ (onEdit) o se corre Instalar / reparar. */
 const TB_CACHE = ['CAT_Areas', 'CAT_Sucursales', 'CAT_Administradores', 'CFG_Ajustes', 'CAT_Estatus', 'CAT_Paqueterias',
-  'CAT_Motivos', 'CAT_Impresoras', 'CAT_Personas', 'CAT_Gestores', 'CAT_EnviosOf', 'CAT_RutasRecoleccion', 'CAT_FechasEspeciales'];
+  'CAT_Motivos', 'CAT_Impresoras', 'CAT_Personas', 'CAT_Gestores', 'CAT_EnviosOf', 'CAT_RutasRecoleccion', 'CAT_FechasEspeciales', 'CAT_Avatares'];
 var __TBVER = null;
 function _tbVer() {
   if (__TBVER) return __TBVER;
@@ -314,4 +314,4 @@ function _ajuste(clave, porDefecto) {
 }
 
 /* Versión del paquete (detector de archivos desactualizados) */
-var __V01 = '2026-12-02c';
+var __V01 = '2026-12-02d';

@@ -259,14 +259,15 @@ function entrar(area, pin) {
 
 /* ---------- Detector de archivos desactualizados (solo lo ven los administradores) ----------
  * Cada archivo trae la versión del paquete. Si en Apps Script alguno es viejo o falta, se dice cuál. */
-var PAQUETE = '2026-12-02c';
+/* Versión que debe tener cada archivo (al cambiar un archivo, se sube SU versión aquí y en el archivo). */
+var VERSIONES = { '01_Config': '2026-12-02d', '02_Reglas': '2026-12-02c', '03_Datos': '2026-12-02d', '04_Api': '2026-12-02d', '05_Instalar': '2026-12-02d', '06_Cajas': '2026-12-02c', '07_Recepcion': '2026-12-02c', '08_Botican': '2026-12-02c', '09_Domicilio': '2026-12-02c', '10_Archivo': '2026-12-02c', 'Estilos': '2026-12-02d' };
 function revisarArchivos() {
   if (!S.ctx || !S.ctx.puedeAdmin) return;
   var malos = [];
   var est = getComputedStyle(document.documentElement).getPropertyValue('--paquete').replace(/["' ]/g, '');
-  if (est !== PAQUETE) malos.push('Estilos.html');
+  if (est !== VERSIONES['Estilos']) malos.push('Estilos.html');
   srv('apiVersiones').then(function (v) {
-    Object.keys(v).forEach(function (k) { if (v[k] !== PAQUETE) malos.push(k + '.gs'); });
+    Object.keys(VERSIONES).forEach(function (k) { if (k !== 'Estilos' && v[k] !== VERSIONES[k]) malos.push(k + '.gs'); });
     mostrarDesactualizados(malos);
   }).catch(function () { malos.push('04_Api.gs'); mostrarDesactualizados(malos); });
 }
@@ -329,7 +330,7 @@ function bienvenidaHTML() {
   var a = S.A[me()] || {}, quien = a.tipo === 'OFICINAS' || !a.sucNombre ? (a.corto || S.ctx.areaNombre) : a.sucNombre;
   var res = pendientesHoy().concat([[S.noVistos || 0, '🔔', S.noVistos === 1 ? 'aviso' : 'avisos']]);
   var nada = res.every(function (r) { return !r[0]; });
-  return '<div class="bienv"><div class="ava">' + avatarArea(me()) + '</div>' +
+  return '<div class="bienv"><div class="ava">' + (S.ctx.avatar && S.ctx.avatar.img ? '<img src="' + esc(S.ctx.avatar.img) + '" alt="">' : avatarArea(me())) + '</div>' +
     '<h2>' + saludo + ', ' + esc(quien) + '! ' + ico + '</h2>' +
     '<div class="fecha">' + DIAS_L[d.getDay()] + ' ' + d.getDate() + ' de ' + MESES_L[d.getMonth()] + '</div>' +
     (nada ? '<div class="muted" style="font-size:15px">No tienes nada pendiente. ¡Bandeja al día! 🙌</div>'
@@ -543,8 +544,9 @@ function renderHeader() {
       (S.sonidos ? '<div class="stack" style="gap:6px">' + Object.keys(SONIDOS).map(function (k) {
         return '<button type="button" class="btn" style="justify-content:flex-start" data-a="oir" data-v="' + k + '">▶ ' + esc(SONIDOS[k].nombre) + '</button>';
       }).join('') + '</div>' : '') + '</div>' : '') + '</div>';
-  $('#header').innerHTML = '<div class="brand">' + logo + '<div class="titulo"><b>Traspasos</b><small>Control de envíos entre sucursales y oficinas</small></div></div><div class="hder">' +
-    cambioModo() + '<div class="who"><span class="p">' + esc(S.ctx.areaNombre) + '</span><span class="u">' + esc(S.ctx.email) + (min < 60 * 24 * 30 ? ' · sesión: cierra en ' + Math.floor(min / 60) + ' h ' + ('0' + (min % 60)).slice(-2) + ' min' : '') + (me() === 'REC' ? ' · 🔒 equipo fijo' : ' · <a href="#" data-a="salir">Salir</a>') + '</span></div>' +
+  var av = S.ctx.avatar && S.ctx.avatar.img ? '<div class="avatarg" title="' + esc(S.ctx.avatar.nombre || '') + '"><img src="' + esc(S.ctx.avatar.img) + '" alt=""><span>' + esc(S.ctx.avatar.nombre || '') + '</span></div>' : '';
+  $('#header').innerHTML = '<div class="brand">' + av + logo + '<div class="titulo"><b>Traspasos</b><small>Control de envíos entre sucursales y oficinas</small></div></div><div class="hder">' +
+    cambioModo() + (S.ctx.avatar && S.ctx.avatar.img ? '<img class="avatarp" src="' + esc(S.ctx.avatar.img) + '" alt="">' : '') + '<div class="who"><span class="p">' + esc(S.ctx.areaNombre) + '</span><span class="u">' + esc(S.ctx.email) + (min < 60 * 24 * 30 ? ' · sesión: cierra en ' + Math.floor(min / 60) + ' h ' + ('0' + (min % 60)).slice(-2) + ' min' : '') + (me() === 'REC' ? ' · 🔒 equipo fijo' : ' · <a href="#" data-a="salir">Salir</a>') + '</span></div>' +
     (esVistaAdmin() ? '' : '<form class="hsearch" data-form="hbuscar" role="search"><input id="hbusq" autocomplete="off" placeholder="🔎 Buscar folio" aria-label="Buscar folio"></form>') +
     actualizarHTML() + '<button type="button" class="bell" data-a="fondoabrir" title="Cambiar el fondo de esta computadora" aria-label="Cambiar el fondo">🎨' + nuevo('fondos') + '</button>' + ayudaHTML() + bell + '<nav class="tabs">' + tabs.map(function (x) {
       return '<button type="button" data-a="tab" data-v="' + x[0] + '"' + (x[3] ? ' class="' + x[3] + '"' : '') + (S.tab === x[0] ? ' aria-current="page"' : '') + '>' + x[1] + (x[2] ? ' <span class="count">' + x[2] + '</span>' : '') + '</button>';
@@ -837,7 +839,7 @@ function etiquetaHTML(t, b, rp, pantalla) {
  */
 var PUNTO = 0.125;
 /** Versión de la página (sale en ❓ Ayuda). Sirve para saber si ya se publicó lo último. */
-var VERSION_PAGINA = '2026-12-02c · detector de archivos';
+var VERSION_PAGINA = '2026-12-02d · avatares';
 function bcHTML(code, anchoMm, altoMm) {
   return '<div class="bcw"><svg class="bc" data-code="' + esc(code) + '" data-w="' + anchoMm + '" data-h="' + altoMm + '"></svg></div>';
 }

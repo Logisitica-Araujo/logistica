@@ -39,3 +39,7 @@ Cada vez que se agregue algo visible (pantalla, botón, módulo, opción):
 1. Agregarlo a la lista `NOVEDADES` de `apps-script/App.html` (`id`, `desde` = fecha, `txt` = qué es, `para` = quién lo ve si no es para todos; `dias` opcional, 21 por omisión).
 2. Poner `nuevo('id')` junto al botón/pestaña/opción y `visto('id')` cuando la persona lo use.
 3. La etiqueta "NUEVO" se quita sola al usarlo o al pasar los días, y la bienvenida del día lista lo nuevo.
+
+## Regla: versión de cada archivo (detector de archivos desactualizados)
+Al cambiar un archivo, subir su versión en DOS lugares: al final del archivo (`var __Vnn = '...'`, o `--paquete` en Estilos.html)
+y en `VERSIONES` de `App.html`. Si en Apps Script quedó uno viejo, a los administradores les sale un aviso con su nombre.

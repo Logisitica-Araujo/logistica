@@ -115,7 +115,7 @@ function _sesionNueva(yo, area, admin, como, dispositivo) {
     });
     return {
       token: tk.token,
-      ctx: { email: yo, area: area, admin: modoAdmin, puedeAdmin: admin, como: como, exp: tk.exp,
+      ctx: { email: yo, area: area, admin: modoAdmin, puedeAdmin: admin, como: como, exp: tk.exp, avatar: _avatarDe(yo, area),
              areaNombre: area === TR.AREA_ADMIN ? 'Administración' : R.nom(A, area) },
       cat: _catalogos()
     };
@@ -127,6 +127,7 @@ function apiReanudar(token) {
     const c = _ctx(token);
     const A = _areas();
     c.areaNombre = c.area === TR.AREA_ADMIN ? 'Administración' : R.nom(A, c.area);
+    c.avatar = _avatarDe(c.email, c.area);
     return { ctx: c, cat: _catalogos() };
   });
 }
@@ -861,4 +862,4 @@ function apiAdminResolver(token, idSolicitud, aprobar, comentario) {
 }
 
 /* Versión del paquete (detector de archivos desactualizados) */
-var __V04 = '2026-12-02c';
+var __V04 = '2026-12-02d';
