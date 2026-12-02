@@ -134,9 +134,12 @@ function apiSalir(token) {
  *  activos    → todos los que siguen en movimiento (para validar escaneos al instante)
  *  avisos, solicitudes (admin)
  */
-function apiDatos(token) {
+function apiDatos(token, verCliente) {
   return _api(function () {
     const c = _ctx(token);
+    // Si nada cambió desde la última revisión de esta computadora, no se lee ninguna hoja.
+    const ver = _verDatos();
+    if (verCliente && verCliente === ver) return { sinCambios: true, ver: ver };
     const A = _areas();
     const todos = _traspasos().filter(function (t) { return t.estatus !== 'ELIMINADO'; });
     // En pantalla: lo que sigue en camino (siempre) y lo terminado de los últimos N días (CFG_Ajustes → dias_visibles, 60).
@@ -187,7 +190,7 @@ function apiDatos(token) {
         });
     }
 
-    return { traspasos: mios, activos: activos, avisos: avisos, solicitudes: solicitudes, cajas: _cajasVisibles(), ahora: _ahoraTxt(), diasVisibles: dias, domicilio: _domicilioActivo(c.area), pasaA: c.area === BOT.AREA ? _sucursalesMano() : [] };
+    return { ver: ver, traspasos: mios, activos: activos, avisos: avisos, solicitudes: solicitudes, cajas: _cajasVisibles(), ahora: _ahoraTxt(), diasVisibles: dias, domicilio: _domicilioActivo(c.area), pasaA: c.area === BOT.AREA ? _sucursalesMano() : [] };
   });
 }
 
@@ -723,9 +726,11 @@ function apiAvisosVistos(token) {
     if (c.admin) para[TR.AREA_ADMIN] = true;
     const ta = _tb(TR.H.AVISOS);
     const col = ta.col('Visto') + 1;
-    ta.filas().forEach(function (f) {
-      if (para[String(f['Para (área)']).trim().toUpperCase()] && !_si(f['Visto'])) ta.sh.getRange(f._fila, col).setValue('SI');
+    let n = 0;
+    ta.ultimas(800).forEach(function (f) {      // en pantalla solo salen los recientes
+      if (para[String(f['Para (área)']).trim().toUpperCase()] && !_si(f['Visto'])) { ta.sh.getRange(f._fila, col).setValue('SI'); n++; }
     });
+    if (n) _datosCambiaron();
     return true;
   });
 }

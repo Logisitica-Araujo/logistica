@@ -203,9 +203,15 @@ function salir() { var tk = S.token; borrar('token'); if (tk) srv('apiSalir', tk
 
 /* ---------- datos ---------- */
 var MAPA = {}, CAJAS = {};
-function refrescar(inicial) {
+function refrescar(inicial, soloSiCambio) {
   if (!S.token || S.ocupado) return Promise.resolve();
-  return srv('apiDatos', S.token).then(function (d) {
+  // Revisión automática: manda la versión que ya tiene; si nada cambió, el servidor no lee ninguna hoja.
+  // Cada 10 min se pide todo de todos modos (por si algo se escapó).
+  var ver = soloSiCambio && S.data && S.data.ver && Date.now() - (S.ultimaCompleta || 0) < 600000 ? S.data.ver : '';
+  S.ultimaRevision = Date.now();
+  return srv('apiDatos', S.token, ver).then(function (d) {
+    if (d.sinCambios) return;
+    S.ultimaCompleta = Date.now();
     var antes = S.noVistos;
     S.data = d;
     MAPA = {}; CAJAS = {};
@@ -239,11 +245,17 @@ function avisarSolicitudes(sol, inicial) {
 function iniciarPoll() {
   pararPoll();
   var seg = (S.cat && S.cat.ajustes.revisarSeg) || 45;
+  S.seg = seg;
   S.timer = setInterval(function () {
     if (S.ctx && Date.now() > S.ctx.exp) return cerrarSesion('Tu sesión de 12 horas terminó. Vuelve a entrar.');
-    refrescar(false);
+    if (document.hidden) return;          // pestaña minimizada o en otra ventana: no se consulta al servidor
+    refrescar(false, true);
   }, seg * 1000);
 }
+// Al volver a la pestaña, se pone al día de inmediato (si ya pasó el tiempo de revisión).
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden && S.timer && Date.now() - (S.ultimaRevision || 0) > (S.seg || 45) * 1000) refrescar(false, true);
+});
 function pararPoll() { if (S.timer) { clearInterval(S.timer); S.timer = null; } }
 
 /* ---------- pintado ---------- */

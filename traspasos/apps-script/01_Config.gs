@@ -133,6 +133,8 @@ function _id(pref) {
 function _api(fn) {
   try { return { ok: true, datos: fn() }; }
   catch (e) { return { ok: false, error: String(e && e.message ? e.message : e) }; }
+  // Si esta petición guardó algo, la versión cambia otra vez AL TERMINAR: así nadie se queda con datos a medias.
+  finally { if (__DCAMBIO) { __DCAMBIO = false; _datosCambiaron(); __DCAMBIO = false; } }
 }
 
 const TR_OCUPADO = 'El sistema está ocupado guardando otro movimiento. Espera unos segundos y vuelve a intentarlo: no se guardó nada.';
@@ -166,7 +168,22 @@ function _tbVer() {
   return __TBVER;
 }
 /** Invalida la caché de catálogos (todas las hojas a la vez). */
-function _tbRenovar() { __TBVER = String(Date.now()); try { CacheService.getScriptCache().put('tbver', __TBVER, 21600); } catch (e) { } }
+function _tbRenovar() { __TBVER = String(Date.now()); try { CacheService.getScriptCache().put('tbver', __TBVER, 21600); } catch (e) { } _datosCambiaron(); }
+
+/* ---------- Versión de los datos ----------
+ * Cambia cada vez que alguien guarda algo. Las computadoras revisan cada 45 s: si la versión no cambió,
+ * el servidor contesta "sin cambios" sin leer ninguna hoja (casi gratis, aunque haya 30 computadoras abiertas). */
+function _verDatos() {
+  const c = CacheService.getScriptCache();
+  let v = c.get('dver');
+  if (!v) { v = String(Date.now()); c.put('dver', v, 21600); }
+  return v;
+}
+var __DCAMBIO = false;
+function _datosCambiaron() {
+  __DCAMBIO = true;
+  try { CacheService.getScriptCache().put('dver', String(Date.now()) + Math.floor(Math.random() * 1000), 21600); } catch (e) { }
+}
 
 function _tb(nombre) {
   if (__TB[nombre]) return __TB[nombre];
@@ -246,16 +263,23 @@ function _tb(nombre) {
       const rows = objs.map(function (o) { return self._fila(o); });
       sh.getRange(sh.getLastRow() + 1, 1, rows.length, lc).setValues(rows);
       this._f = null; guardado = null;
-      if (enCache) _tbRenovar();
+      if (enCache) _tbRenovar(); else _datosCambiaron();
     },
     actualizar: function (fila, obj) {
-      const self = this;
-      Object.keys(obj).forEach(function (h) {
-        if (opcional(h)) return;
-        sh.getRange(fila, self.col(h) + 1).setValue(obj[h]);
-      });
+      const self = this, cols = [];
+      Object.keys(obj).forEach(function (h) { if (!opcional(h)) cols.push([self.col(h), obj[h]]); });
+      // Celdas vecinas se escriben juntas (una llamada por tramo, no por celda). No se lee nada: no pisa otras columnas.
+      cols.sort(function (a, b) { return a[0] - b[0]; });
+      for (let i = 0; i < cols.length;) {
+        let j = i;
+        while (j + 1 < cols.length && cols[j + 1][0] === cols[j][0] + 1) j++;
+        const tramo = cols.slice(i, j + 1).map(function (c) { return c[1]; });
+        if (tramo.length === 1) sh.getRange(fila, cols[i][0] + 1).setValue(tramo[0]);
+        else sh.getRange(fila, cols[i][0] + 1, 1, tramo.length).setValues([tramo]);
+        i = j + 1;
+      }
       this._f = null; guardado = null;
-      if (enCache) _tbRenovar();
+      if (enCache) _tbRenovar(); else _datosCambiaron();
     }
   };
   __TB[nombre] = t;

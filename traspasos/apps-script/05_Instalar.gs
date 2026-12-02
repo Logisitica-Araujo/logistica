@@ -8,7 +8,7 @@
 
 /** Si alguien edita a mano un catálogo (CAT_…) o los ajustes (CFG_…), la página lo ve al momento. */
 function onEdit(e) {
-  try { const n = e && e.range ? e.range.getSheet().getName() : ''; if (/^(CAT_|CFG_)/.test(n)) _tbRenovar(); } catch (err) { }
+  try { const n = e && e.range ? e.range.getSheet().getName() : ''; if (/^(CAT_|CFG_)/.test(n)) _tbRenovar(); else _datosCambiaron(); } catch (err) { }
 }
 
 function onOpen() {
