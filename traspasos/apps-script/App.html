@@ -198,6 +198,51 @@ function aplicarSesion(ctx, cat) {
   iniciarPoll();
 }
 
+/* ---------- Bienvenida: la primera vez del día en cada computadora ---------- */
+var MESES_L = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+var DIAS_L = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+function avatarArea(id) {
+  var a = S.A[id] || {}, n = String(a.corto || a.nombre || '').toLowerCase();
+  if (id === 'BOT' || /botican/.test(n)) return '🧪';
+  if (id === 'REC' || /recepci/.test(n)) return '🛎️';
+  if (/rebotica/.test(n)) return '⚗️';
+  if (/log[ií]stica/.test(n)) return '📦';
+  if (/factur|contab/.test(n)) return '🧾';
+  if (a.tipo === 'SUCURSAL' || a.tipo === 'FORANEA') return '🏪';
+  return '🏢';
+}
+/** Pendientes del área: por recibir (entrantes sin terminar) y por entregar (creados aquí, esperando al gestor). */
+function pendientesHoy() {
+  var m = me(), A = S.A, ts = (S.data && S.data.traspasos) || [];
+  if (m === 'REC') return [[ts.filter(function (t) { return t.estatus === 'EN_RECEPCION' || R.porSalirRec(t, A); }).length, '📦', 'en resguardo']];
+  return [
+    [ts.filter(function (t) { return (R.esEntrante(t, m, A) || (t.ubic === m && t.estatus === 'UBICADO')) && R.FINALES.indexOf(t.estatus) < 0; }).length, '📥', 'por recibir'],
+    [ts.filter(function (t) { return t.origen === m && t.estatus === 'NUEVO'; }).length, '🛵', 'por entregar']
+  ];
+}
+function bienvenidaHTML() {
+  var h = new Date().getHours(), d = new Date();
+  var saludo = h < 12 ? '¡Buenos días' : h < 19 ? '¡Buenas tardes' : '¡Buenas noches', ico = h < 12 ? '☀️' : h < 19 ? '🌤️' : '🌙';
+  var a = S.A[me()] || {}, quien = a.tipo === 'OFICINAS' || !a.sucNombre ? (a.corto || S.ctx.areaNombre) : a.sucNombre;
+  var res = pendientesHoy().concat([[S.noVistos || 0, '🔔', S.noVistos === 1 ? 'aviso' : 'avisos']]);
+  var nada = res.every(function (r) { return !r[0]; });
+  return '<div class="bienv"><div class="ava">' + avatarArea(me()) + '</div>' +
+    '<h2>' + saludo + ', ' + esc(quien) + '! ' + ico + '</h2>' +
+    '<div class="fecha">' + DIAS_L[d.getDay()] + ' ' + d.getDate() + ' de ' + MESES_L[d.getMonth()] + '</div>' +
+    (nada ? '<div class="muted" style="font-size:15px">No tienes nada pendiente. ¡Bandeja al día! 🙌</div>'
+          : '<div class="muted" style="font-size:15px">Así empieza tu día:</div><div class="res">' + res.map(function (r) { return '<span class="r"><b>' + r[0] + '</b>' + r[1] + ' ' + r[2] + '</span>'; }).join('') + '</div>') +
+    '<div style="margin-top:22px"><button class="btn primary empezar" type="button" data-a="cerrar">¡Empezar! 🚀</button></div></div>';
+}
+/** Se muestra una vez al día por computadora y área (no en modo administrador ni en "ver como"). */
+function quizaBienvenida() {
+  if (!S.ctx || esVistaAdmin() || S.ctx.como || S.modal) return;
+  var hoy = new Date().toDateString(), k = 'bienv_' + S.ctx.area;
+  if (leer(k) === hoy) return;
+  guardar(k, hoy);
+  S.modal = { bienv: true };
+  render();
+}
+
 function cerrarSesion(msg) { borrar('token'); pantallaEntrada(msg); }
 function salir() { var tk = S.token; borrar('token'); if (tk) srv('apiSalir', tk).catch(function () { }); pantallaEntrada(); }
 
@@ -212,6 +257,7 @@ function refrescar(inicial, soloSiCambio) {
   return srv('apiDatos', S.token, ver).then(function (d) {
     if (d.sinCambios) return;
     S.ultimaCompleta = Date.now();
+    if (inicial) setTimeout(quizaBienvenida, 0);
     var antes = S.noVistos;
     S.data = d;
     MAPA = {}; CAJAS = {};
@@ -679,7 +725,7 @@ function etiquetaHTML(t, b, rp, pantalla) {
  */
 var PUNTO = 0.125;
 /** Versión de la página (sale en ❓ Ayuda). Sirve para saber si ya se publicó lo último. */
-var VERSION_PAGINA = '2026-11-27 · centro de impresión nuevo';
+var VERSION_PAGINA = '2026-12-02 · bienvenida';
 function bcHTML(code, anchoMm, altoMm) {
   return '<div class="bcw"><svg class="bc" data-code="' + esc(code) + '" data-w="' + anchoMm + '" data-h="' + altoMm + '"></svg></div>';
 }
@@ -1418,6 +1464,7 @@ function renderModal() {
   if (!m) { $('#modal').innerHTML = ''; return; }
   var inner;
   if (m.err && !m.det) inner = '<div class="feedback err">' + esc(m.err) + '</div><div class="row" style="margin-top:12px"><button class="btn" type="button" data-a="cerrar">Cerrar</button></div>';
+  else if (m.bienv) inner = bienvenidaHTML();
   else if (m.caja) inner = cajaDetalleHTML(m.caja);
   else if (!m.det) inner = '<div class="cargando">Cargando historia…</div>';
   else inner = m.det.pedido ? detalleBoticanHTML(m.det.pedido, m.det.movimientos) : detalleHTML(m.det.traspaso, m.det.movimientos);
