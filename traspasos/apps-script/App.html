@@ -17,6 +17,31 @@ function $(s) { return document.querySelector(s); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function guardar(k, v) { try { localStorage.setItem('trasp_' + k, v); } catch (e) { } }
 function leer(k) { try { return localStorage.getItem('trasp_' + k); } catch (e) { return null; } }
+/* ---------- ✨ NOVEDADES ----------
+ * REGLA: cada cosa nueva (pantalla, botón, módulo) se agrega AQUÍ y se marca con nuevo('id') donde está.
+ * La etiqueta "NUEVO" se quita sola cuando la persona lo usa (visto('id')) o al pasar `dias` (21 por omisión).
+ * La bienvenida del día también lista lo nuevo. `para`: quién lo ve (función con el área; vacío = todos). */
+var NOVEDADES = [
+  { id: 'fondos', desde: '2026-12-02', txt: '🎨 Elige el fondo de esta computadora (también hay modo oscuro).' },
+  { id: 'actualizar', desde: '2026-11-20', txt: '↻ Botón Actualizar: refresca la pantalla sin F5.' },
+  { id: 'centro', desde: '2026-11-27', txt: '🖨 Centro de Impresión nuevo: todas las áreas en una lista e imprime varias juntas.', para: function (a) { return a === 'REC'; } },
+  { id: 'vercomo', desde: '2026-11-25', txt: '👁 "Ver como": entra a cualquier área para revisar o corregir.', para: function () { return S.ctx && S.ctx.puedeAdmin; } },
+  { id: 'pasasuc', desde: '2026-11-20', txt: '🏪 Producción puede pasar pedidos a la sucursal mano a mano.', para: function (a) { return a === 'BOT'; } }
+];
+function novedad(id) {
+  var n = NOVEDADES.filter(function (x) { return x.id === id; })[0];
+  if (!n || !S.ctx) return null;
+  if (n.para && !n.para(S.ctx.area)) return null;
+  var fin = new Date(n.desde + 'T00:00:00'); fin.setDate(fin.getDate() + (n.dias || 21));
+  if (new Date() > fin || leer('visto_' + id)) return null;
+  return n;
+}
+/** Etiqueta "NUEVO" (vacía si ya no aplica). */
+function nuevo(id) { return novedad(id) ? ' <span class="nuevo" title="' + esc(novedad(id).txt) + '">NUEVO</span>' : ''; }
+/** Ya lo usó: la etiqueta se quita en esta computadora. */
+function visto(id) { if (novedad(id)) guardar('visto_' + id, '1'); }
+function novedadesActivas() { return NOVEDADES.filter(function (n) { return novedad(n.id); }); }
+
 /* ---------- 🎨 Fondo de esta computadora (se guarda solo aquí) ---------- */
 var FONDOS = [['azul', 'Azul FADERMEX'], ['menta', 'Menta'], ['lavanda', 'Lavanda'], ['durazno', 'Durazno'], ['puntos', 'Puntitos'], ['rayas', 'Rayas suaves'], ['oscuro', 'Modo oscuro']];
 function aplicarFondo(k, guardarlo) {
@@ -246,6 +271,7 @@ function bienvenidaHTML() {
     '<div class="fecha">' + DIAS_L[d.getDay()] + ' ' + d.getDate() + ' de ' + MESES_L[d.getMonth()] + '</div>' +
     (nada ? '<div class="muted" style="font-size:15px">No tienes nada pendiente. ¡Bandeja al día! 🙌</div>'
           : '<div class="muted" style="font-size:15px">Así empieza tu día:</div><div class="res">' + res.map(function (r) { return '<span class="r"><b>' + r[0] + '</b>' + r[1] + ' ' + r[2] + '</span>'; }).join('') + '</div>') +
+    (function () { var nv = novedadesActivas(); return nv.length ? '<div class="novs"><b>✨ Nuevo en Traspasos</b>' + nv.map(function (n) { return '<div>' + esc(n.txt) + '</div>'; }).join('') + '</div>' : ''; })() +
     '<div style="margin-top:22px"><button class="btn primary empezar" type="button" data-a="cerrar">¡Empezar! 🚀</button></div></div>';
 }
 /** Se muestra una vez al día por computadora y área (no en modo administrador ni en "ver como"). */
@@ -338,7 +364,7 @@ function render() {
   if (!S.ctx) return;
   var adm = S.ctx.admin;
   $('#adminbar').innerHTML = adm
-    ? '<div class="adminbar"><div class="wrap"><strong>MODO ADMINISTRADOR</strong><span>' + esc(S.ctx.email) + ' · control total: editar, mover, cambiar estatus y eliminar</span>' + verComoHTML('👁 Ver como…') + '</div></div>'
+    ? '<div class="adminbar"><div class="wrap"><strong>MODO ADMINISTRADOR</strong><span>' + esc(S.ctx.email) + ' · control total: editar, mover, cambiar estatus y eliminar</span>' + verComoHTML('👁 Ver como…') + nuevo('vercomo') + '</div></div>'
     : S.ctx.como
       ? '<div class="adminbar comobar"><div class="wrap"><strong>👁 VISTA DE ADMINISTRADOR</strong><span>Estás como <b>' + esc(S.ctx.areaNombre) + '</b>. Lo que hagas aquí es real y queda a nombre de ' + esc(S.ctx.email) + '.</span>' +
         verComoHTML('Cambiar a…') + '<button class="btn gold" type="button" data-a="entrar" data-v="ADMIN" style="padding:6px 12px">Volver a administración</button></div></div>'
@@ -391,7 +417,7 @@ function verComo(area) {
 /** Botón ↻ Actualizar: vuelve a leer todo sin recargar la página (en lugar de F5). */
 function actualizarHTML() {
   return '<button type="button" class="bell actualizar" data-a="actualizar" title="Actualizar la pantalla (sin F5)" aria-label="Actualizar"' + (S.actualizando ? ' disabled' : '') + '>' +
-    '<span class="gira' + (S.actualizando ? ' on' : '') + '">↻</span> Actualizar</button>';
+    '<span class="gira' + (S.actualizando ? ' on' : '') + '">↻</span> Actualizar' + nuevo('actualizar') + '</button>';
 }
 function actualizarPantalla() {
   if (S.actualizando) return;
@@ -419,7 +445,7 @@ function renderHeader() {
     tabs = [['todos', 'Todos los traspasos'], ['buscar', 'Buscador'], ['sol', 'Solicitudes', S.data.solicitudes.length], ['hoja', 'Catálogos'], ['rutas', '🚚 Rutas de recolección']];
   } else if (me() === 'REC') {
     var enRec = S.data.traspasos.filter(function (t) { return t.estatus === 'EN_RECEPCION' || R.porSalirRec(t, S.A); }).length;
-    tabs = [['dejar', '📥 Dejar'], ['recoger', '📤 Recoger'], ['resguardo', 'En resguardo', enRec], ['imprimir', '🖨 Centro de Impresión', (S.data.cajas || []).filter(function (c) { return c.estatus === 'ARMADA'; }).length, 'destacado'], ['rutas', '🚚 Rutas de recolección']];
+    tabs = [['dejar', '📥 Dejar'], ['recoger', '📤 Recoger'], ['resguardo', 'En resguardo', enRec],  ['imprimir', '🖨 Centro de Impresión' + nuevo('centro'), (S.data.cajas || []).filter(function (c) { return c.estatus === 'ARMADA'; }).length, 'destacado'], ['rutas', '🚚 Rutas de recolección']];
   } else {
     tabs = [['bandeja', 'Mi bandeja'], ['nuevo', 'Nuevo traspaso'], ['escaner', 'Escáner']];
     if (me() === 'BOT') tabs.push(['botican', '📦 Recolección pedidos BOTICAN', S.bot && S.bot.lista ? S.bot.lista.filter(function (p) { return p.estado === 'ELABORADO'; }).length : 0, 'destacado']);
@@ -449,7 +475,7 @@ function renderHeader() {
   $('#header').innerHTML = '<div class="brand">' + logo + '<div class="titulo"><b>Traspasos</b><small>Control de envíos entre sucursales y oficinas</small></div></div><div class="hder">' +
     cambioModo() + '<div class="who"><span class="p">' + esc(S.ctx.areaNombre) + '</span><span class="u">' + esc(S.ctx.email) + (min < 60 * 24 * 30 ? ' · sesión: cierra en ' + Math.floor(min / 60) + ' h ' + ('0' + (min % 60)).slice(-2) + ' min' : '') + (me() === 'REC' ? ' · 🔒 equipo fijo' : ' · <a href="#" data-a="salir">Salir</a>') + '</span></div>' +
     (esVistaAdmin() ? '' : '<form class="hsearch" data-form="hbuscar" role="search"><input id="hbusq" autocomplete="off" placeholder="🔎 Buscar folio" aria-label="Buscar folio"></form>') +
-    actualizarHTML() + '<button type="button" class="bell" data-a="fondo" title="Cambiar el fondo de esta computadora" aria-label="Cambiar el fondo">🎨</button>' + ayudaHTML() + bell + '<nav class="tabs">' + tabs.map(function (x) {
+    actualizarHTML() + '<button type="button" class="bell" data-a="fondoabrir" title="Cambiar el fondo de esta computadora" aria-label="Cambiar el fondo">🎨' + nuevo('fondos') + '</button>' + ayudaHTML() + bell + '<nav class="tabs">' + tabs.map(function (x) {
       return '<button type="button" data-a="tab" data-v="' + x[0] + '"' + (x[3] ? ' class="' + x[3] + '"' : '') + (S.tab === x[0] ? ' aria-current="page"' : '') + '>' + x[1] + (x[2] ? ' <span class="count">' + x[2] + '</span>' : '') + '</button>';
     }).join('') + '</nav></div>';
 }
@@ -740,7 +766,7 @@ function etiquetaHTML(t, b, rp, pantalla) {
  */
 var PUNTO = 0.125;
 /** Versión de la página (sale en ❓ Ayuda). Sirve para saber si ya se publicó lo último. */
-var VERSION_PAGINA = '2026-12-02 · fondos';
+var VERSION_PAGINA = '2026-12-02 · novedades';
 function bcHTML(code, anchoMm, altoMm) {
   return '<div class="bcw"><svg class="bc" data-code="' + esc(code) + '" data-w="' + anchoMm + '" data-h="' + altoMm + '"></svg></div>';
 }
@@ -1309,7 +1335,7 @@ function vBotican() {
   // ¿Quién se lleva los pedidos? Un gestor (como siempre) o Producción los pasa a una sucursal (mano a mano)
   var modoH = PA.length && !b.acuse ? '<div class="paso">¿Quién se lleva los pedidos?</div><div class="modo">' +
     '<button type="button" data-a="botlleva" data-v=""' + (suc ? '' : ' class="on"') + '><b>🛵 Un gestor</b><span>Como siempre: el gestor escanea su credencial.</span></button>' +
-    PA.map(function (s) { return '<button type="button" data-a="botlleva" data-v="' + esc(s) + '"' + (suc === s ? ' class="on"' : '') + '><b>🏪 Pasa a ' + esc(s) + '</b><span>Mano a mano: Producción escanea su credencial y lo deja en la sucursal.</span></button>'; }).join('') + '</div>' : '';
+    PA.map(function (s) { return '<button type="button" data-a="botlleva" data-v="' + esc(s) + '"' + (suc === s ? ' class="on"' : '') + '><b>🏪 Pasa a ' + esc(s) + nuevo('pasasuc') + '</b><span>Mano a mano: Producción escanea su credencial y lo deja en la sucursal.</span></button>'; }).join('') + '</div>' : '';
   if (b.acuse) {
     var a = b.acuse;
     izq = '<div class="gestorpill"><div><b>' + esc(a.gestor) + '</b><div class="muted" style="font-size:13px">' + (a.sucursal ? 'Producción · lo dejó en ' + esc(a.sucursal) : 'Gestor') + '</div></div></div>' +
@@ -1650,7 +1676,7 @@ document.addEventListener('click', function (e) {
     case 'tab':
       if (me() === 'REC' && S.tab !== v) S.rec = { quien: null, quienId: null, lote: [], fb: null, enviando: false };
       S.tab = v; S.filtro = null; S.bell = false;
-      if (v === 'imprimir') { abrirCentroImpresion(); return; }
+      if (v === 'imprimir') { visto('centro'); abrirCentroImpresion(); return; }
       if (v === 'botican') { abrirBotican('BOT'); return; }
       if (v === 'domicilio') { abrirBotican('DOM'); return; }
       break;
@@ -1665,10 +1691,10 @@ document.addEventListener('click', function (e) {
     case 'entsug': case 'recsug': return alEscanear(v);
     case 'tclear': S.scan.trae = null; break;
     case 'botsel': botMarcar(v, !S.bot.sel[v]); break;
-    case 'actualizar': return actualizarPantalla();
-    case 'fondo': S.modal = { fondo: true }; break;
+    case 'actualizar': visto('actualizar'); return actualizarPantalla();
+    case 'fondoabrir': visto('fondos'); S.modal = { fondo: true }; break;
     case 'fondoset': aplicarFondo(v, true); break;
-    case 'botlleva': S.bot.suc = v; S.bot.gestor = null; S.bot.gestorId = null; S.bot.sel = {}; S.bot.fb = null; break;
+    case 'botlleva': if (v) visto('pasasuc'); S.bot.suc = v; S.bot.gestor = null; S.bot.gestorId = null; S.bot.sel = {}; S.bot.fb = null; break;
     case 'botcambiar': S.bot.gestor = null; S.bot.gestorId = null; S.bot.sel = {}; S.bot.fb = null; break;
     case 'botconf': return botConfirmar();
     case 'bototra': return abrirBotican(S.bot.modo);
@@ -1828,7 +1854,7 @@ document.addEventListener('click', function (e) {
 });
 document.addEventListener('change', function (e) {
   if (e.target.id === 'destin') { $('#rutanote').innerHTML = rutaNota(me(), e.target.value); if ($('#sugpanel')) $('#sugpanel').innerHTML = guiaEnvios(e.target.value); }
-  if (e.target.id === 'vercomo') verComo(e.target.value);
+  if (e.target.id === 'vercomo') { visto('vercomo'); verComo(e.target.value); }
   if (e.target.getAttribute('data-a') === 'faltan') {
     var f = e.target.getAttribute('data-v');
     S.scan.lote.forEach(function (it) { if (it.t.folio === f) it.faltan = e.target.checked; });

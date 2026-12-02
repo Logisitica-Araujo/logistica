@@ -33,3 +33,9 @@ Sistema para registrar, etiquetar, mover y recibir traspasos entre sucursales, �
 ## Rutas de recolección (11-nov-2026)
 - Pestaña **🚚 Rutas de recolección** (solo lectura, la ven todas las cuentas) y aviso **"Próxima ruta: HH:MM"** junto al título de "Nuevo traspaso".
 - Los horarios, paradas y personas se editan en la hoja **CAT_RutasRecoleccion** (se crea con `instalar()`; sin la hoja se usan las 5 rutas base). Las notas del pie (Coapa, Ecatepec, viernes) están en CFG_Ajustes → `rutas_nota_coapa`, `rutas_nota_ecatepec`, `rutas_nota_viernes`.
+
+## Regla: marcar lo NUEVO
+Cada vez que se agregue algo visible (pantalla, botón, módulo, opción):
+1. Agregarlo a la lista `NOVEDADES` de `apps-script/App.html` (`id`, `desde` = fecha, `txt` = qué es, `para` = quién lo ve si no es para todos; `dias` opcional, 21 por omisión).
+2. Poner `nuevo('id')` junto al botón/pestaña/opción y `visto('id')` cuando la persona lo use.
+3. La etiqueta "NUEVO" se quita sola al usarlo o al pasar los días, y la bienvenida del día lista lo nuevo.
