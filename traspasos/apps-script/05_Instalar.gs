@@ -17,6 +17,8 @@ function onOpen() {
     .addItem('Instalar / reparar', 'instalar')
     .addItem('Revisar configuración', 'revisarConfiguracion')
     .addSeparator()
+    .addItem('📦 Archivar lo viejo (para que siga rápida)', 'archivarViejos')
+    .addSeparator()
     .addItem('🧹 Limpiar para lanzamiento (empezar de cero)', 'limpiarParaLanzamiento')
     .addToUi();
 }
@@ -96,6 +98,7 @@ function instalar() {
     ['pin_administrador', '', 'PIN para entrar al Modo administrador. Vacío = sin PIN. Recomendado si tu cuenta está abierta en una computadora compartida.'],
     ['botican_archivo', 'https://docs.google.com/spreadsheets/d/1a3n7z962Ik6c1YrcD7RxkJEAWWK6a9xuA5LDrr2sffc/edit', 'Archivo con la bitácora de pedidos Botican (hoja Envios). Ahí se escribe el gestor en "Recolección de Gestor".'],
     ['botican_pasa_a_sucursal', 'Vértiz', 'Botican: pedidos cuya "Dirección entrega" dice "Sucursal Vértiz" no los lleva un gestor: alguien de Producción los pasa mano a mano escaneando su credencial. Pon aquí la(s) sucursal(es), separadas por coma (ej. Vértiz, Roma). Vacío = desactivado.'],
+    ['archivar_meses', 6, 'Menú 📦 Archivar lo viejo: lo terminado de hace más de estos meses pasa a las hojas ARCH_… (se sigue encontrando en el buscador).'],
     ['domicilio_archivo', 'https://docs.google.com/spreadsheets/d/1lv35lbab-GCrv-H81xjBh2CpfO2F-EUIIN3kcWHSsHU/edit', 'Archivo "Pedidos Logistica-Fadermex 2026" (hoja Envios). Ahí se escribe la fecha y el gestor en "✎ Fecha de recolección" y "Recolectado por:".'],
     ['domicilio_sucursales', 'Nueva Roma, Vertiz, Doctores, Ecatepec, Coapa', 'Sucursales cuyo PV tiene la pestaña "Recolección pedidos a domicilio" (separadas por coma).'],
     ['carpeta_manuales', 'https://drive.google.com/drive/folders/1ZGOY7huAekZEnC_B9i_AY4oL84pMS_hl', 'Carpeta de Drive con los manuales en PDF (solo la ven los administradores, para actualizarlos).'],

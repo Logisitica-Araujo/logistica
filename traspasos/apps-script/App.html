@@ -306,7 +306,7 @@ function pararPoll() { if (S.timer) { clearInterval(S.timer); S.timer = null; } 
 
 /* ---------- pintado ---------- */
 function badge(t) {
-  var h = '<span class="badge b-' + esc(t.estatus) + '">' + esc(S.E[t.estatus] || t.estatus) + (t.estatus === 'UBICADO' && t.ubic ? ': ' + esc(nom(t.ubic)) : '') + '</span>';
+  var h = (t.archivado ? '<span class="badge" style="color:#5B6670;background:#E9EDF1">📦 Archivado</span> ' : '') + '<span class="badge b-' + esc(t.estatus) + '">' + esc(S.E[t.estatus] || t.estatus) + (t.estatus === 'UBICADO' && t.ubic ? ': ' + esc(nom(t.ubic)) : '') + '</span>';
   if (t.solicitud) h += ' <span class="badge b-ELIMINACION_SOLICITADA">Eliminación solicitada</span>';
   if (t.pend > 0) h += ' <span class="badge pendb">⚠ ' + esc(R.txtPend(t, S.A)) + '</span>';
   return h;
@@ -725,7 +725,7 @@ function etiquetaHTML(t, b, rp, pantalla) {
  */
 var PUNTO = 0.125;
 /** Versión de la página (sale en ❓ Ayuda). Sirve para saber si ya se publicó lo último. */
-var VERSION_PAGINA = '2026-12-02 · bienvenida';
+var VERSION_PAGINA = '2026-12-02 · archivar lo viejo';
 function bcHTML(code, anchoMm, altoMm) {
   return '<div class="bcw"><svg class="bc" data-code="' + esc(code) + '" data-w="' + anchoMm + '" data-h="' + altoMm + '"></svg></div>';
 }

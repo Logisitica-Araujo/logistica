@@ -318,6 +318,7 @@ function _ctx(token) {
   if (Date.now() > Number(d[3])) throw new Error('SESION_EXPIRADA');
   const yo = _email();
   if (yo && yo !== d[0]) throw new Error('SESION_EXPIRADA');
+  if (_enMantenimiento()) throw new Error(MANT_MSG);
   // Los poderes de administrador solo existen en el modo Administración.
   // Si un administrador entra como su área, trabaja como cualquier usuario.
   const admin = d[1] === TR.AREA_ADMIN && d[2] === '1' && _esAdmin(d[0]);
@@ -400,11 +401,12 @@ function _buscarT(folio) {
   for (let i = lista.length - 1; i >= 0; i--) {
     if (R.limpio(lista[i].folio) === f) return lista[i];
   }
-  return null;
+  return _buscarArchivado(f);       // ¿ya se archivó? (solo consulta)
 }
 
 /** Cambia columnas de un traspaso (por nombre de encabezado) y marca la hora. */
 function _actualizarT(t, cambios) {
+  if (t.archivado) throw new Error(t.folio + ' está archivado (se terminó hace meses): ya no se puede modificar.');
   cambios['Última actualización'] = _ahoraTxt();
   _tb(TR.H.TRASPASOS).actualizar(t._fila, cambios);
 }

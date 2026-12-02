@@ -210,7 +210,9 @@ function apiHistorial(token, f) {
     const todoVe = c.admin || c.area === TR.AREA_ADMIN || c.area === 'REC';
     const dest = String(f.destino || '').toUpperCase(), orig = String(f.origen || '').toUpperCase(), est = String(f.estatus || '').toUpperCase();
     const txt = _norm(f.texto || '');
-    const lista = _traspasos().filter(function (t) {
+    // Si la búsqueda llega a fechas ya archivadas, también se busca en el archivo.
+    const base = desde < _corteArchivo().fecha ? _traspasos().concat(_traspasosArchivados()) : _traspasos();
+    const lista = base.filter(function (t) {
       if (t.estatus === 'ELIMINADO' && !c.admin) return false;
       const fe = String(t.fecha || '').slice(0, 10);
       if (fe < desde || fe > hasta) return false;
@@ -251,7 +253,7 @@ function apiDetalle(token, folio) {
     const t = _buscarT(folio);
     if (!t || (t.estatus === 'ELIMINADO' && !c.admin)) throw new Error('No encontré el folio ' + folio + '.');
     const f = R.limpio(t.folio);
-    const mov = _tb(TR.H.MOV).donde('Folio', t.folio)
+    const mov = _movsDe(t.folio)
       .filter(function (m) { return R.limpio(m['Folio']) === f; })
       .map(function (m) {
         return { fecha: _txt(m['Fecha']), hora: _txt(m['Hora']), accion: String(m['Acción']),
