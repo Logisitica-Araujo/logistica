@@ -17,6 +17,21 @@ function $(s) { return document.querySelector(s); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function guardar(k, v) { try { localStorage.setItem('trasp_' + k, v); } catch (e) { } }
 function leer(k) { try { return localStorage.getItem('trasp_' + k); } catch (e) { return null; } }
+/* ---------- 🎨 Fondo de esta computadora (se guarda solo aquí) ---------- */
+var FONDOS = [['azul', 'Azul FADERMEX'], ['menta', 'Menta'], ['lavanda', 'Lavanda'], ['durazno', 'Durazno'], ['puntos', 'Puntitos'], ['rayas', 'Rayas suaves'], ['oscuro', 'Modo oscuro']];
+function aplicarFondo(k, guardarlo) {
+  if (!FONDOS.some(function (f) { return f[0] === k; })) k = 'azul';
+  document.documentElement.setAttribute('data-fondo', k);
+  if (guardarlo) { try { localStorage.setItem('trasp_fondo', k); } catch (e) { } }
+}
+aplicarFondo(leer('fondo') || 'azul', false);
+function fondoHTML() {
+  var act = document.documentElement.getAttribute('data-fondo') || 'azul';
+  return '<div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2 style="margin:0">🎨 Elige el fondo de esta computadora</h2>' +
+    '<div class="muted" style="font-size:13.5px">Solo cambia en esta computadora. No afecta a las demás.</div></div><button class="btn ghost" type="button" data-a="cerrar" aria-label="Cerrar">✕</button></div>' +
+    '<div class="sw">' + FONDOS.map(function (f) { return '<button type="button" class="fsw f-' + f[0] + (f[0] === act ? ' on' : '') + '" data-a="fondoset" data-v="' + f[0] + '" aria-pressed="' + (f[0] === act) + '">' + esc(f[1]) + '</button>'; }).join('') + '</div>' +
+    '<div class="row" style="margin-top:16px;justify-content:space-between"><button class="btn ghost" type="button" data-a="fondoset" data-v="azul">Volver al original</button><button class="btn primary" type="button" data-a="cerrar">Listo</button></div>';
+}
 function borrar(k) { try { localStorage.removeItem('trasp_' + k); } catch (e) { } }
 function horaAhora() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
 function nom(id) { return R.nom(S.A, id); }
@@ -434,7 +449,7 @@ function renderHeader() {
   $('#header').innerHTML = '<div class="brand">' + logo + '<div class="titulo"><b>Traspasos</b><small>Control de envíos entre sucursales y oficinas</small></div></div><div class="hder">' +
     cambioModo() + '<div class="who"><span class="p">' + esc(S.ctx.areaNombre) + '</span><span class="u">' + esc(S.ctx.email) + (min < 60 * 24 * 30 ? ' · sesión: cierra en ' + Math.floor(min / 60) + ' h ' + ('0' + (min % 60)).slice(-2) + ' min' : '') + (me() === 'REC' ? ' · 🔒 equipo fijo' : ' · <a href="#" data-a="salir">Salir</a>') + '</span></div>' +
     (esVistaAdmin() ? '' : '<form class="hsearch" data-form="hbuscar" role="search"><input id="hbusq" autocomplete="off" placeholder="🔎 Buscar folio" aria-label="Buscar folio"></form>') +
-    actualizarHTML() + ayudaHTML() + bell + '<nav class="tabs">' + tabs.map(function (x) {
+    actualizarHTML() + '<button type="button" class="bell" data-a="fondo" title="Cambiar el fondo de esta computadora" aria-label="Cambiar el fondo">🎨</button>' + ayudaHTML() + bell + '<nav class="tabs">' + tabs.map(function (x) {
       return '<button type="button" data-a="tab" data-v="' + x[0] + '"' + (x[3] ? ' class="' + x[3] + '"' : '') + (S.tab === x[0] ? ' aria-current="page"' : '') + '>' + x[1] + (x[2] ? ' <span class="count">' + x[2] + '</span>' : '') + '</button>';
     }).join('') + '</nav></div>';
 }
@@ -725,7 +740,7 @@ function etiquetaHTML(t, b, rp, pantalla) {
  */
 var PUNTO = 0.125;
 /** Versión de la página (sale en ❓ Ayuda). Sirve para saber si ya se publicó lo último. */
-var VERSION_PAGINA = '2026-12-02 · archivar lo viejo';
+var VERSION_PAGINA = '2026-12-02 · fondos';
 function bcHTML(code, anchoMm, altoMm) {
   return '<div class="bcw"><svg class="bc" data-code="' + esc(code) + '" data-w="' + anchoMm + '" data-h="' + altoMm + '"></svg></div>';
 }
@@ -1465,6 +1480,7 @@ function renderModal() {
   var inner;
   if (m.err && !m.det) inner = '<div class="feedback err">' + esc(m.err) + '</div><div class="row" style="margin-top:12px"><button class="btn" type="button" data-a="cerrar">Cerrar</button></div>';
   else if (m.bienv) inner = bienvenidaHTML();
+  else if (m.fondo) inner = fondoHTML();
   else if (m.caja) inner = cajaDetalleHTML(m.caja);
   else if (!m.det) inner = '<div class="cargando">Cargando historia…</div>';
   else inner = m.det.pedido ? detalleBoticanHTML(m.det.pedido, m.det.movimientos) : detalleHTML(m.det.traspaso, m.det.movimientos);
@@ -1650,6 +1666,8 @@ document.addEventListener('click', function (e) {
     case 'tclear': S.scan.trae = null; break;
     case 'botsel': botMarcar(v, !S.bot.sel[v]); break;
     case 'actualizar': return actualizarPantalla();
+    case 'fondo': S.modal = { fondo: true }; break;
+    case 'fondoset': aplicarFondo(v, true); break;
     case 'botlleva': S.bot.suc = v; S.bot.gestor = null; S.bot.gestorId = null; S.bot.sel = {}; S.bot.fb = null; break;
     case 'botcambiar': S.bot.gestor = null; S.bot.gestorId = null; S.bot.sel = {}; S.bot.fb = null; break;
     case 'botconf': return botConfirmar();
