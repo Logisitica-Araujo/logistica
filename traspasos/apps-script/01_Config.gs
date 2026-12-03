@@ -142,7 +142,7 @@ function _api(fn) {
   try { return { ok: true, datos: fn() }; }
   catch (e) { return { ok: false, error: String(e && e.message ? e.message : e) }; }
   // Si esta petición guardó algo, la versión cambia otra vez AL TERMINAR: así nadie se queda con datos a medias.
-  finally { if (__DCAMBIO) { __DCAMBIO = false; _datosCambiaron(); __DCAMBIO = false; } }
+  finally { if (__DCAMBIO) { _datosCambiaron(true); __DCAMBIO = false; } }
 }
 
 const TR_OCUPADO = 'El sistema está ocupado guardando otro movimiento. Espera unos segundos y vuelve a intentarlo: no se guardó nada.';
@@ -150,7 +150,10 @@ function _conCandado(fn, espera) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(espera || 28000)) throw new Error(TR_OCUPADO);
   try { return fn(); }
-  finally { try { lock.releaseLock(); } catch (e) { } }
+  finally {
+    if (__DCAMBIO) _datosCambiaron(true);        // antes de soltar el candado: los demás ya ven la versión nueva
+    try { lock.releaseLock(); } catch (e) { }
+  }
 }
 
 
@@ -188,10 +191,13 @@ function _verDatos() {
   return v;
 }
 var __DCAMBIO = false;
-function _datosCambiaron() {
+function _datosCambiaron(forzar) {
+  if (__DCAMBIO && !forzar) return;      // dentro de una petición basta una vez; al terminar se vuelve a marcar (ver _api y _conCandado)
   __DCAMBIO = true;
   try { CacheService.getScriptCache().put('dver', String(Date.now()) + Math.floor(Math.random() * 1000), 21600); } catch (e) { }
 }
+
+function _letraCol(n) { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
 
 function _tb(nombre) {
   if (__TB[nombre]) return __TB[nombre];
@@ -273,6 +279,18 @@ function _tb(nombre) {
       this._f = null; guardado = null;
       if (enCache) _tbRenovar(); else if (nombre !== 'RES_Fondos') _datosCambiaron();   // el fondo no es dato de traspasos
     },
+    /** Los MISMOS valores en muchos renglones: una sola escritura por columna (no una por renglón). */
+    actualizarVarios: function (filas, obj) {
+      if (!filas.length) return;
+      const self = this;
+      Object.keys(obj).forEach(function (h) {
+        if (opcional(h)) return;
+        const letra = _letraCol(self.col(h) + 1);
+        sh.getRangeList(filas.map(function (r) { return letra + r; })).setValue(obj[h]);
+      });
+      this._f = null; guardado = null;
+      if (enCache) _tbRenovar(); else if (nombre !== 'RES_Fondos') _datosCambiaron();
+    },
     actualizar: function (fila, obj) {
       const self = this, cols = [];
       Object.keys(obj).forEach(function (h) { if (!opcional(h)) cols.push([self.col(h), obj[h]]); });
@@ -314,4 +332,4 @@ function _ajuste(clave, porDefecto) {
 }
 
 /* Versión del paquete (detector de archivos desactualizados) */
-var __V01 = '2026-12-03e';
+var __V01 = '2026-12-03f';

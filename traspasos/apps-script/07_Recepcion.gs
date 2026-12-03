@@ -38,7 +38,7 @@ function apiRecepcion(token, d) {
     return _conCandado(function () {
       const mapa = {};
       _traspasos().forEach(function (t) { mapa[R.limpio(t.folio)] = t; });
-      const movs = [], avisos = [], resultados = [], vistos = {};
+      const movs = [], avisos = [], resultados = [], vistos = {}, dejados = [];
 
       (d.folios || []).slice(0, 200).forEach(function (x) {
         const k = R.folioDe(x);
@@ -50,7 +50,7 @@ function apiRecepcion(token, d) {
         const antes = t.estatus;
 
         if (modo === 'DEJAR') {
-          _actualizarT(t, { 'Estatus': 'EN_RECEPCION', 'Ubicación actual': AREA_REC });
+          dejados.push(t._fila);          // se guardan todos juntos al final (mismos valores)
           movs.push(_movObj(t, 'DEJADO EN RECEPCIÓN OFICINAS', antes, 'EN_RECEPCION',
             { donde: AREA_REC, persona: quien.nombre, cred: quien.via, medio: 'RECEPCIÓN', equipo: AREA_REC }));
           avisos.push(_avisoObj(t.destino, t.folio, 'Tu traspaso está en pausa en Recepción Oficinas (lo dejó ' + quien.nombre + ')'));
@@ -91,6 +91,7 @@ function apiRecepcion(token, d) {
         }
       });
 
+      if (dejados.length) _tb(TR.H.TRASPASOS).actualizarVarios(dejados, { 'Estatus': 'EN_RECEPCION', 'Ubicación actual': AREA_REC, 'Última actualización': _ahoraTxt() });
       _tb(TR.H.MOV).agregarVarias(movs);
       _tb(TR.H.AVISOS).agregarVarias(avisos);
       return { resultados: resultados, quien: quien.nombre };
@@ -266,4 +267,4 @@ function alertarSinSalida() {
 }
 
 /* Versión del paquete (detector de archivos desactualizados) */
-var __V07 = '2026-12-02c';
+var __V07 = '2026-12-03f';

@@ -6,6 +6,12 @@
  * la hacían lenta. Los .html solo se leen cuando se piden. Cada fondo queda en memoria 6 h.
  ***********************************************************************/
 function _fondosArchivo() { return JSON.parse(HtmlService.createHtmlOutputFromFile('Fondos').getContent()); }
+/** Versión de Fondos.html (para el detector de archivos desactualizados); 10 min en memoria. */
+function _fondosVer() {
+  const c = CacheService.getScriptCache(); let v = c.get('fondos_ver');
+  if (!v) { try { v = String(_fondosArchivo()._ver || 'sin versión'); } catch (e) { v = ''; } c.put('fondos_ver', v || '-', 600); }
+  return v === '-' ? '' : v;
+}
 
 /** Un fondo (lo pide la página al elegirlo). No necesita sesión: son solo dibujos. */
 function apiFondo(k) {
@@ -15,7 +21,7 @@ function apiFondo(k) {
     const c = CacheService.getScriptCache(), ya = c.get('fondo_' + k);
     if (ya) return ya;
     const todos = _fondosArchivo(), guardar = {};
-    Object.keys(todos).forEach(function (x) { if (todos[x].length < 95000) guardar['fondo_' + x] = todos[x]; });
+    Object.keys(todos).forEach(function (x) { if (x !== '_ver' && todos[x].length < 95000) guardar['fondo_' + x] = todos[x]; });
     try { c.putAll(guardar, 21600); } catch (e) { }
     return todos[k] || '';
   });
@@ -56,4 +62,4 @@ function apiFondoElegido(token, k, nombre, elegido) {
 }
 
 /* Versión del paquete (detector de archivos desactualizados) */
-var __V11 = '2026-12-03e';
+var __V11 = '2026-12-03f';

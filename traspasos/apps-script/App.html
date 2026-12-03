@@ -75,14 +75,18 @@ var FONDOS = [
   ["huesitos", "🦴 Huesitos", "Perritos", 0, "linear-gradient(160deg,#FBF7F1,#F3EADF)"]
 ];
 var CON_IMAGEN = { puntos: 0, azul: 0, oscuro: 0 };
-var FONDOS_VER = '2026-12-03d';   // subirla si cambian los dibujos de 11_Fondos.gs (así cada computadora los vuelve a pedir)
+var FONDOS_VER = '2026-12-03f';   // subirla si cambian los dibujos de 11_Fondos.gs (así cada computadora los vuelve a pedir)
 function fondoMeta(k) { return FONDOS.filter(function (f) { return f[0] === k; })[0]; }
 /** Dibujo de un fondo: de la memoria de esta computadora, o se pide una sola vez al servidor. */
 function imgFondo(k) {
   var clave = 'fimg_' + k + '_' + FONDOS_VER;
   var ya = leer(clave);
   if (ya) return Promise.resolve(ya);
-  return srv('apiFondo', k).then(function (u) { if (u) guardar(clave, u); return u; });
+  return srv('apiFondo', k).then(function (u) {
+    if (u) guardar(clave, u);
+    else toast('Ese fondo todavía no está en el servidor' + (S.ctx && S.ctx.puedeAdmin ? ': falta pegar el Fondos.html más reciente en Apps Script.' : '. Avisa a un administrador.'));
+    return u;
+  });
 }
 function aplicarFondo(k, guardarlo) {
   var m = fondoMeta(k);
@@ -155,7 +159,12 @@ function cargarMuestras() {
   if (S.fimgs) return;
   var clave = 'fimgs_' + FONDOS_VER, ya = leer(clave);
   if (ya) { try { S.fimgs = JSON.parse(ya); return; } catch (e) { } }
-  srv('apiFondos').then(function (m) { S.fimgs = m; guardar(clave, JSON.stringify(m)); if (S.modal && S.modal.fondo) render(); }).catch(function () { });
+  srv('apiFondos').then(function (m) {
+    S.fimgs = m;
+    // Solo se guarda si trae TODOS los fondos (si el servidor tiene un Fondos.html viejo, se vuelve a pedir la próxima vez)
+    if (FONDOS.every(function (f) { return f[0] in CON_IMAGEN || m[f[0]]; })) guardar(clave, JSON.stringify(m));
+    if (S.modal && S.modal.fondo) render();
+  }).catch(function () { });
 }
 function borrar(k) { try { localStorage.removeItem('trasp_' + k); } catch (e) { } }
 function horaAhora() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
@@ -330,14 +339,14 @@ function entrar(area, pin) {
 /* ---------- Detector de archivos desactualizados (solo lo ven los administradores) ----------
  * Cada archivo trae la versión del paquete. Si en Apps Script alguno es viejo o falta, se dice cuál. */
 /* Versión que debe tener cada archivo (al cambiar un archivo, se sube SU versión aquí y en el archivo). */
-var VERSIONES = { '01_Config': '2026-12-03e', '02_Reglas': '2026-12-02c', '03_Datos': '2026-12-02e', '04_Api': '2026-12-02f', '05_Instalar': '2026-12-03e', '06_Cajas': '2026-12-02c', '07_Recepcion': '2026-12-02c', '08_Botican': '2026-12-02c', '09_Domicilio': '2026-12-02c', '10_Archivo': '2026-12-02c', '11_Fondos': '2026-12-03e', 'Estilos': '2026-12-03b' };
+var VERSIONES = { '01_Config': '2026-12-03f', '02_Reglas': '2026-12-02c', '03_Datos': '2026-12-02e', '04_Api': '2026-12-03f', '05_Instalar': '2026-12-03e', '06_Cajas': '2026-12-02c', '07_Recepcion': '2026-12-03f', '08_Botican': '2026-12-02c', '09_Domicilio': '2026-12-02c', '10_Archivo': '2026-12-02c', '11_Fondos': '2026-12-03f', 'Fondos.html': '2026-12-03f', 'Estilos': '2026-12-03b' };
 function revisarArchivos() {
   if (!S.ctx || !S.ctx.puedeAdmin) return;
   var malos = [];
   var est = getComputedStyle(document.documentElement).getPropertyValue('--paquete').replace(/["' ]/g, '');
   if (est !== VERSIONES['Estilos']) malos.push('Estilos.html');
   srv('apiVersiones').then(function (v) {
-    Object.keys(VERSIONES).forEach(function (k) { if (k !== 'Estilos' && v[k] !== VERSIONES[k]) malos.push(k + '.gs'); });
+    Object.keys(VERSIONES).forEach(function (k) { if (k !== 'Estilos' && v[k] !== VERSIONES[k]) malos.push(/\.html$/.test(k) ? k : k + '.gs'); });
     mostrarDesactualizados(malos);
   }).catch(function () { malos.push('04_Api.gs'); mostrarDesactualizados(malos); });
 }
@@ -910,7 +919,7 @@ function etiquetaHTML(t, b, rp, pantalla) {
  */
 var PUNTO = 0.125;
 /** Versión de la página (sale en ❓ Ayuda). Sirve para saber si ya se publicó lo último. */
-var VERSION_PAGINA = '2026-12-03e · registro de fondos';
+var VERSION_PAGINA = '2026-12-03f · recepción rápida';
 function bcHTML(code, anchoMm, altoMm) {
   return '<div class="bcw"><svg class="bc" data-code="' + esc(code) + '" data-w="' + anchoMm + '" data-h="' + altoMm + '"></svg></div>';
 }
@@ -1646,7 +1655,7 @@ function abrir(folio) {
 }
 function renderModal() {
   var m = S.modal;
-  if (!m) { $('#modal').innerHTML = ''; return; }
+  if (!m) { $('#modal').innerHTML = ''; S.modalPintado = ''; return; }
   var inner;
   if (m.err && !m.det) inner = '<div class="feedback err">' + esc(m.err) + '</div><div class="row" style="margin-top:12px"><button class="btn" type="button" data-a="cerrar">Cerrar</button></div>';
   else if (m.bienv) inner = bienvenidaHTML();
@@ -1654,7 +1663,10 @@ function renderModal() {
   else if (m.caja) inner = cajaDetalleHTML(m.caja);
   else if (!m.det) inner = '<div class="cargando">Cargando historia…</div>';
   else inner = m.det.pedido ? detalleBoticanHTML(m.det.pedido, m.det.movimientos) : detalleHTML(m.det.traspaso, m.det.movimientos);
+  var cajaAnt = $('#modal .box'), arriba = cajaAnt ? cajaAnt.scrollTop : 0, mismo = S.modalPintado === (m.folio || (m.fondo ? 'fondo' : m.bienv ? 'bienv' : ''));
   $('#modal').innerHTML = '<div class="modal" data-a="fondo"><div class="box" role="dialog" aria-modal="true">' + inner + '</div></div>';
+  if (mismo && arriba) $('#modal .box').scrollTop = arriba;          // no brincar hasta arriba al tocar algo dentro de la ventana
+  S.modalPintado = m.folio || (m.fondo ? 'fondo' : m.bienv ? 'bienv' : '');
   pintarCodigos($('#modal'));
 }
 /** Historia de un pedido de Botican (#15975): solo su línea de tiempo, con la etiqueta BOTICAN. */
