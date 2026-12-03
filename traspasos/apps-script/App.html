@@ -23,7 +23,7 @@ function leer(k) { try { return localStorage.getItem('trasp_' + k); } catch (e) 
  * La bienvenida del día también lista lo nuevo. `para`: quién lo ve (función con el área; vacío = todos). */
 var NOVEDADES = [
   { id: 'fondos', desde: '2026-12-02', txt: '🎨 Elige el fondo de esta computadora: Laboratorio, Moléculas, Tabla periódica, modo oscuro y más.' },
-  { id: 'fondos15', desde: '2026-12-02', txt: '🎄 Fondos nuevos: Navidad, Nochebuena, Año Nuevo, Halloween, Día del Niño, gatitos, perritos, química y sistemas.' },
+  { id: 'fondos15', desde: '2026-12-02', txt: '🎄 Fondos nuevos: Navidad, Nochebuena, Año Nuevo, Halloween, Día del Niño, gatitos, perritos (¡y pugs!) y química.' },
   { id: 'eventos', desde: '2026-12-02', txt: '📅 Avisos de eventos de la empresa, con cuenta regresiva, arriba de la página.' },
   { id: 'actualizar', desde: '2026-11-20', txt: '↻ Botón Actualizar: refresca la pantalla sin F5.' },
   { id: 'centro', desde: '2026-11-27', txt: '🖨 Centro de Impresión nuevo: todas las áreas en una lista e imprime varias juntas.', para: function (a) { return a === 'REC'; } },
@@ -71,12 +71,11 @@ var FONDOS = [
   ["huellitas", "🐾 Huellitas", "Gatitos", 0, "linear-gradient(160deg,#F7F5FF,#EEEAFB)"],
   ["gatosnoche", "🌙 Gatitos de noche", "Gatitos", 1, "radial-gradient(ellipse at 80% 15%,#1F3357,#0A1222)"],
   ["perritos", "🐶 Perritos", "Perritos", 0, "linear-gradient(160deg,#FFF9F0,#F8EBDB)"],
-  ["huesitos", "🦴 Huesitos", "Perritos", 0, "linear-gradient(160deg,#FBF7F1,#F3EADF)"],
-  ["codigo", "💻 Código", "Sistemas y programación", 1, "radial-gradient(ellipse at 50% 0%,#161B22,#0D1117)"],
-  ["circuitos", "🔌 Circuitos", "Sistemas y programación", 0, "linear-gradient(160deg,#F3FAFD,#E4F2F8)"]
+  ["pugs", "🐶 Pugs", "Perritos", 0, "linear-gradient(160deg,#FFF7EE,#F6E7D6)"],
+  ["huesitos", "🦴 Huesitos", "Perritos", 0, "linear-gradient(160deg,#FBF7F1,#F3EADF)"]
 ];
 var CON_IMAGEN = { puntos: 0, azul: 0, oscuro: 0 };
-var FONDOS_VER = '2026-12-03c';   // subirla si cambian los dibujos de 11_Fondos.gs (así cada computadora los vuelve a pedir)
+var FONDOS_VER = '2026-12-03d';   // subirla si cambian los dibujos de 11_Fondos.gs (así cada computadora los vuelve a pedir)
 function fondoMeta(k) { return FONDOS.filter(function (f) { return f[0] === k; })[0]; }
 /** Dibujo de un fondo: de la memoria de esta computadora, o se pide una sola vez al servidor. */
 function imgFondo(k) {
@@ -901,7 +900,7 @@ function etiquetaHTML(t, b, rp, pantalla) {
  */
 var PUNTO = 0.125;
 /** Versión de la página (sale en ❓ Ayuda). Sirve para saber si ya se publicó lo último. */
-var VERSION_PAGINA = '2026-12-03c · perritos y sistemas';
+var VERSION_PAGINA = '2026-12-03d · pugs';
 function bcHTML(code, anchoMm, altoMm) {
   return '<div class="bcw"><svg class="bc" data-code="' + esc(code) + '" data-w="' + anchoMm + '" data-h="' + altoMm + '"></svg></div>';
 }
