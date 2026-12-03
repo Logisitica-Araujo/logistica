@@ -91,7 +91,12 @@ function aplicarFondo(k, guardarlo) {
   var dibujo = !(k in CON_IMAGEN);
   raiz.classList.toggle('fimg', dibujo);
   if (!dibujo) raiz.style.removeProperty('--f-img');
-  else imgFondo(k).then(function (u) { if (raiz.getAttribute('data-fondo') === k && u) raiz.style.setProperty('--f-img', 'url("' + u + '")'); }).catch(function () { });
+  else {
+    var poner = function () { imgFondo(k).then(function (u) { if (raiz.getAttribute('data-fondo') === k && u) raiz.style.setProperty('--f-img', 'url("' + u + '")'); }).catch(function () { }); };
+    // Si ya está guardado en esta computadora, al instante. Si hay que pedirlo y no lo acaban de elegir,
+    // se pide unos segundos después: primero entran la sesión y los traspasos (lo importante).
+    if (guardarlo || leer('fimg_' + k + '_' + FONDOS_VER)) poner(); else setTimeout(poner, 4000);
+  }
   if (guardarlo) { try { localStorage.setItem('trasp_fondo', k); } catch (e) { } }
 }
 aplicarFondo(leer('fondo') || 'azul', false);
@@ -313,7 +318,7 @@ function entrar(area, pin) {
 /* ---------- Detector de archivos desactualizados (solo lo ven los administradores) ----------
  * Cada archivo trae la versión del paquete. Si en Apps Script alguno es viejo o falta, se dice cuál. */
 /* Versión que debe tener cada archivo (al cambiar un archivo, se sube SU versión aquí y en el archivo). */
-var VERSIONES = { '01_Config': '2026-12-02d', '02_Reglas': '2026-12-02c', '03_Datos': '2026-12-02e', '04_Api': '2026-12-02f', '05_Instalar': '2026-12-02d', '06_Cajas': '2026-12-02c', '07_Recepcion': '2026-12-02c', '08_Botican': '2026-12-02c', '09_Domicilio': '2026-12-02c', '10_Archivo': '2026-12-02c', '11_Fondos': '2026-12-03a', 'Estilos': '2026-12-02f' };
+var VERSIONES = { '01_Config': '2026-12-02d', '02_Reglas': '2026-12-02c', '03_Datos': '2026-12-02e', '04_Api': '2026-12-02f', '05_Instalar': '2026-12-02d', '06_Cajas': '2026-12-02c', '07_Recepcion': '2026-12-02c', '08_Botican': '2026-12-02c', '09_Domicilio': '2026-12-02c', '10_Archivo': '2026-12-02c', '11_Fondos': '2026-12-03a', 'Estilos': '2026-12-03b' };
 function revisarArchivos() {
   if (!S.ctx || !S.ctx.puedeAdmin) return;
   var malos = [];
@@ -892,7 +897,7 @@ function etiquetaHTML(t, b, rp, pantalla) {
  */
 var PUNTO = 0.125;
 /** Versión de la página (sale en ❓ Ayuda). Sirve para saber si ya se publicó lo último. */
-var VERSION_PAGINA = '2026-12-03a · página más rápida';
+var VERSION_PAGINA = '2026-12-03b · fondos sin costo';
 function bcHTML(code, anchoMm, altoMm) {
   return '<div class="bcw"><svg class="bc" data-code="' + esc(code) + '" data-w="' + anchoMm + '" data-h="' + altoMm + '"></svg></div>';
 }

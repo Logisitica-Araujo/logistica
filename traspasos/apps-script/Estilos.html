@@ -415,7 +415,9 @@ html.ui-oscura .modal .box{box-shadow:0 0 0 1px var(--line)}
 html[data-fondo="fiesta"].ui-oscura{--bg:#071E40;--surface:#0F2F5C;--surface-2:#143A6E;--line:#22508A;--muted:#A9C4E6}
 .fsw{text-shadow:0 0 6px rgba(255,255,255,.9)}.fsw.f-noche,.fsw.f-fiesta,.fsw.f-oscuro{text-shadow:0 0 6px rgba(0,0,0,.9)}
 /* Fondos con dibujo: la imagen llega del servidor (11_Fondos.gs) y se pone en --f-img */
-html.fimg body{background:var(--f-img,none) center/cover no-repeat fixed,var(--f-bg,#EEF6FA) fixed}
+html.fimg body{background:var(--f-bg,#EEF6FA)}
+/* El dibujo va en una capa fija aparte: el navegador lo pinta UNA vez y no lo repinta al bajar o subir por la página. */
+html.fimg body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--f-img,none) center/cover no-repeat;transform:translateZ(0)}
 .fsw.conimg{background-size:cover!important;background-position:center!important}
 .swg{grid-column:1/-1;margin:8px 0 -4px;font-size:12px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .modal .box:has(.sw){width:min(760px,100%)}
@@ -426,7 +428,7 @@ html.fimg body{background:var(--f-img,none) center/cover no-repeat fixed,var(--f
 .evento a{color:#BFE6FF;font-weight:800}.evento .x{background:transparent;border:0;color:#fff;font-size:18px;opacity:.8;cursor:pointer}
 .bienv .evb{margin:14px auto 0;max-width:430px;background:linear-gradient(110deg,#0B2E5C,#1E6FC2);color:#fff;border-radius:12px;padding:10px 14px;font-size:14px;text-align:left}
 
-:root{--paquete:'2026-12-02f'}
+:root{--paquete:'2026-12-03b'}
 
 /* ---------- Avatar de la cuenta (CAT_Avatares) ---------- */
 .avatarp{display:none;width:42px;height:42px;border-radius:50%;object-fit:cover;object-position:50% 22%;flex:none;background:#fff;box-shadow:0 0 0 3px #00AEEF66}
