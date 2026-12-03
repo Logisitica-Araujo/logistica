@@ -129,6 +129,15 @@ function fondoDelDia() {
   if (x) aplicarFondo(x.e.fondo, false);
 }
 
+/** Avisa al servidor qué fondo usa esta computadora (al elegirlo, y una vez al día). Sin fondo especial no se manda nada. */
+function reportarFondo(elegido) {
+  if (!S.token || !S.ctx || S.ctx.como) return;
+  var k = leer('fondo') || 'azul', m = fondoMeta(k), marca = new Date().toDateString() + '|' + S.ctx.area + '|' + k;
+  if (!elegido && (k === 'azul' || leer('fondo_rep') === marca)) return;
+  guardar('fondo_rep', marca);
+  srv('apiFondoElegido', S.token, k, m ? m[1] : k, !!elegido).catch(function () { });
+}
+
 function fondoHTML() {
   var act = document.documentElement.getAttribute('data-fondo') || 'azul', grupo = '';
   var html = FONDOS.map(function (f) {
@@ -321,7 +330,7 @@ function entrar(area, pin) {
 /* ---------- Detector de archivos desactualizados (solo lo ven los administradores) ----------
  * Cada archivo trae la versión del paquete. Si en Apps Script alguno es viejo o falta, se dice cuál. */
 /* Versión que debe tener cada archivo (al cambiar un archivo, se sube SU versión aquí y en el archivo). */
-var VERSIONES = { '01_Config': '2026-12-02d', '02_Reglas': '2026-12-02c', '03_Datos': '2026-12-02e', '04_Api': '2026-12-02f', '05_Instalar': '2026-12-02d', '06_Cajas': '2026-12-02c', '07_Recepcion': '2026-12-02c', '08_Botican': '2026-12-02c', '09_Domicilio': '2026-12-02c', '10_Archivo': '2026-12-02c', '11_Fondos': '2026-12-03a', 'Estilos': '2026-12-03b' };
+var VERSIONES = { '01_Config': '2026-12-03e', '02_Reglas': '2026-12-02c', '03_Datos': '2026-12-02e', '04_Api': '2026-12-02f', '05_Instalar': '2026-12-03e', '06_Cajas': '2026-12-02c', '07_Recepcion': '2026-12-02c', '08_Botican': '2026-12-02c', '09_Domicilio': '2026-12-02c', '10_Archivo': '2026-12-02c', '11_Fondos': '2026-12-03e', 'Estilos': '2026-12-03b' };
 function revisarArchivos() {
   if (!S.ctx || !S.ctx.puedeAdmin) return;
   var malos = [];
@@ -360,6 +369,7 @@ function aplicarSesion(ctx, cat) {
   render();
   refrescar(true);
   setTimeout(revisarArchivos, 1500);
+  setTimeout(function () { reportarFondo(false); }, 6000);
   iniciarPoll();
 }
 
@@ -900,7 +910,7 @@ function etiquetaHTML(t, b, rp, pantalla) {
  */
 var PUNTO = 0.125;
 /** Versión de la página (sale en ❓ Ayuda). Sirve para saber si ya se publicó lo último. */
-var VERSION_PAGINA = '2026-12-03d · pugs';
+var VERSION_PAGINA = '2026-12-03e · registro de fondos';
 function bcHTML(code, anchoMm, altoMm) {
   return '<div class="bcw"><svg class="bc" data-code="' + esc(code) + '" data-w="' + anchoMm + '" data-h="' + altoMm + '"></svg></div>';
 }
@@ -1827,7 +1837,7 @@ document.addEventListener('click', function (e) {
     case 'botsel': botMarcar(v, !S.bot.sel[v]); break;
     case 'actualizar': visto('actualizar'); return actualizarPantalla();
     case 'fondoabrir': visto('fondos'); visto('fondos15'); cargarMuestras(); S.modal = { fondo: true }; break;
-    case 'fondoset': aplicarFondo(v, true); break;
+    case 'fondoset': aplicarFondo(v, true); reportarFondo(true); break;
     case 'evcerrar': visto('eventos'); guardar('evcerrado_' + v, hoyISO()); break;
     case 'botlleva': if (v) visto('pasasuc'); S.bot.suc = v; S.bot.gestor = null; S.bot.gestorId = null; S.bot.sel = {}; S.bot.fb = null; break;
     case 'botcambiar': S.bot.gestor = null; S.bot.gestorId = null; S.bot.sel = {}; S.bot.fb = null; break;

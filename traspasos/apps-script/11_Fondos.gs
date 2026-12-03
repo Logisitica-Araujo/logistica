@@ -23,5 +23,37 @@ function apiFondo(k) {
 /** Todos (para las muestras del panel 🎨; se piden una vez y la página los guarda). */
 function apiFondos() { return _api(function () { return _fondosArchivo(); }); }
 
+/** Registra qué fondo usa esta computadora (hoja RES_Fondos: un renglón por área y cuenta). */
+const FONDOS_ENC = ['Área', 'Nombre del área', 'Cuenta', 'Fondo', 'Nombre del fondo', 'Elegido el', 'Visto por última vez'];
+function _hojaFondos() {
+  const ss = _libro();
+  let sh = ss.getSheetByName('RES_Fondos');
+  if (sh) return false;
+  sh = ss.insertSheet('RES_Fondos');
+  sh.getRange(1, 1).setValue('RES_Fondos  —  RESULTADOS · Qué fondo (🎨) usa cada computadora. La app lo escribe sola · NO editar a mano.');
+  sh.getRange(2, 1, 1, FONDOS_ENC.length).setValues([FONDOS_ENC]);
+  try { sh.setTabColor('#8A94A0'); sh.setFrozenRows(2); sh.getRange(2, 1, 1, FONDOS_ENC.length).setFontWeight('bold'); } catch (e) { }
+  __TB = {};
+  return true;
+}
+function apiFondoElegido(token, k, nombre, elegido) {
+  return _api(function () {
+    const c = _ctx(token);
+    k = String(k || '').replace(/[^a-z0-9]/gi, '').slice(0, 30);
+    if (!k) return false;
+    _hojaFondos();
+    const t = _tb('RES_Fondos'), ahora = _ahoraTxt();
+    const f = t.filas().filter(function (x) { return String(x['Área']) === c.area && String(x['Cuenta']).toLowerCase() === c.email; })[0];
+    const datos = { 'Área': c.area, 'Nombre del área': c.area === TR.AREA_ADMIN ? 'Administración' : R.nom(_areas(), c.area), 'Cuenta': c.email,
+                    'Fondo': k, 'Nombre del fondo': String(nombre || k).slice(0, 60), 'Visto por última vez': ahora };
+    if (!f) { datos['Elegido el'] = ahora; t.agregar(datos); }
+    else {
+      if (String(f['Fondo']) !== k) datos['Elegido el'] = (elegido ? ahora : String(f['Elegido el'] || ahora));
+      t.actualizar(f._fila, datos);
+    }
+    return true;
+  });
+}
+
 /* Versión del paquete (detector de archivos desactualizados) */
-var __V11 = '2026-12-03a';
+var __V11 = '2026-12-03e';

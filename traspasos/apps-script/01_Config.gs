@@ -271,7 +271,7 @@ function _tb(nombre) {
       const rows = objs.map(function (o) { return self._fila(o); });
       sh.getRange(sh.getLastRow() + 1, 1, rows.length, lc).setValues(rows);
       this._f = null; guardado = null;
-      if (enCache) _tbRenovar(); else _datosCambiaron();
+      if (enCache) _tbRenovar(); else if (nombre !== 'RES_Fondos') _datosCambiaron();   // el fondo no es dato de traspasos
     },
     actualizar: function (fila, obj) {
       const self = this, cols = [];
@@ -287,7 +287,7 @@ function _tb(nombre) {
         i = j + 1;
       }
       this._f = null; guardado = null;
-      if (enCache) _tbRenovar(); else _datosCambiaron();
+      if (enCache) _tbRenovar(); else if (nombre !== 'RES_Fondos') _datosCambiaron();   // el fondo no es dato de traspasos
     }
   };
   __TB[nombre] = t;
@@ -314,4 +314,4 @@ function _ajuste(clave, porDefecto) {
 }
 
 /* Versión del paquete (detector de archivos desactualizados) */
-var __V01 = '2026-12-02d';
+var __V01 = '2026-12-03e';

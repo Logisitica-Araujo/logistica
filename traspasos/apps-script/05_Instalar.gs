@@ -141,6 +141,7 @@ function instalar() {
 
   // 5) Cajas para Morelia y revisión automática de guías en "Operaciones"
   if (_crearHojaCajas()) hechos.push('Se creó la hoja RES_Cajas (cajas para Morelia).');
+  try { if (_hojaFondos()) hechos.push('Se creó la hoja RES_Fondos (qué fondo usa cada computadora).'); } catch (e) { }
   if (_crearHojaAvatares()) hechos.push('Se creó la hoja CAT_Avatares: escribe el correo de cada persona en "Correo o área" para que vea su avatar.');
   if (_crearHojaFechas()) hechos.push('Se creó la hoja CAT_FechasEspeciales (avisos de eventos: fiesta de fin de año, Día del Químico…). Agrega ahí tus fechas.');
   if (_crearHojaRutas()) hechos.push('Se creó la hoja CAT_RutasRecoleccion (rutas y horarios de recolección): edítala para cambiar la sección "Rutas de recolección" sin tocar el código.');
@@ -421,4 +422,4 @@ function _agregarColumna(hoja, nombre) {
 }
 
 /* Versión del paquete (detector de archivos desactualizados) */
-var __V05 = '2026-12-02d';
+var __V05 = '2026-12-03e';
