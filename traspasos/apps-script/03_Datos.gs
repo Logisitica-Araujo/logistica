@@ -437,13 +437,47 @@ function _traspasos() {
   return _tb(TR.H.TRASPASOS).filas().map(_tObj).filter(function (t) { return t.folio; });
 }
 
+/**
+ * Todos los traspasos para la revisión automática (apiDatos). Si nada cambió desde que otra computadora
+ * los leyó (misma versión de datos), se toman de la memoria del servidor en vez de releer la hoja:
+ * con 30 computadoras abiertas, cada cambio provoca UNA lectura completa, no 30.
+ */
+function _traspasosEnMemoria(ver) {
+  const c = CacheService.getScriptCache(), base = 'snap|' + ver;
+  try {
+    const n = Number(c.get(base) || 0);
+    if (n > 0) {
+      const claves = []; for (let i = 0; i < n; i++) claves.push(base + '|' + i);
+      const partes = c.getAll(claves);
+      if (claves.every(function (k) { return partes[k] != null; })) return JSON.parse(claves.map(function (k) { return partes[k]; }).join(''));
+    }
+  } catch (e) { }
+  const lista = _traspasos();
+  try {
+    const j = JSON.stringify(lista), TAM = 90000, guardar = {};
+    let i = 0;
+    for (let p = 0; p < j.length; p += TAM) guardar[base + '|' + (i++)] = j.slice(p, p + TAM);
+    if (i <= 40) { guardar[base] = String(i); c.putAll(guardar, 300); }       // 5 min; hasta ~3.6 MB
+  } catch (e) { }
+  return lista;
+}
+
+/** Un traspaso por su folio: va DIRECTO a su renglón (no lee toda la hoja). */
 function _buscarT(folio) {
   const f = R.folioDe(folio);
-  const lista = _traspasos();
-  for (let i = lista.length - 1; i >= 0; i--) {
-    if (R.limpio(lista[i].folio) === f) return lista[i];
-  }
+  if (!f) return null;
+  const m = _mapaDe([f]);
+  if (m[f]) return m[f];
   return typeof _buscarArchivado === 'function' ? _buscarArchivado(f) : null;       // ¿ya se archivó? (solo consulta)
+}
+/** { folio: traspaso } de los folios pedidos. Pocos → búsqueda directa; muchos → una sola lectura de la hoja. */
+function _mapaDe(folios) {
+  const fs = [], mapa = {};
+  (folios || []).forEach(function (x) { const k = R.folioDe(x); if (k && fs.indexOf(k) < 0) fs.push(k); });
+  if (!fs.length) return mapa;
+  const filas = fs.length <= 15 ? _tb(TR.H.TRASPASOS).dondeVarios('Folio', fs).map(_tObj) : _traspasos();
+  filas.forEach(function (t) { const k = R.limpio(t.folio); if (fs.indexOf(k) >= 0) mapa[k] = t; });   // si se repite, gana el último
+  return mapa;
 }
 
 /** Cambia columnas de un traspaso (por nombre de encabezado) y marca la hora. */
@@ -468,17 +502,15 @@ function _siguienteFolio(prefijo) {
   tf.filas().forEach(function (f) {
     if (String(f['Prefijo']).trim().toUpperCase() === prefijo) { fila = f._fila; ultimo = Number(f['Último número']) || 0; }
   });
-  // Por si alguien movió el contador a mano: nunca por debajo del folio más alto que ya existe.
-  const re = new RegExp('^' + prefijo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '-(\\d+)$');
-  _traspasos().forEach(function (t) {
-    const m = R.limpio(t.folio).match(re);
-    if (m) ultimo = Math.max(ultimo, Number(m[1]));
-  });
-  const n = ultimo + 1;
+  // Por si alguien movió el contador a mano: si el folio ya existe, se brinca al siguiente libre
+  // (búsqueda directa del folio, sin leer toda la hoja).
+  const dig = Number(_ajuste('folio_digitos', 4)) || 4;
+  const tt = _tb(TR.H.TRASPASOS);
+  let n = ultimo + 1, folio = prefijo + '-' + String(n).padStart(dig, '0');
+  for (let i = 0; i < 500 && tt.dondeVarios('Folio', [folio]).length; i++) { n++; folio = prefijo + '-' + String(n).padStart(dig, '0'); }
   if (fila) tf.actualizar(fila, { 'Último número': n, 'Actualizado': _ahoraTxt() });
   else tf.agregar({ 'Prefijo': prefijo, 'Último número': n, 'Actualizado': _ahoraTxt() });
-  const dig = Number(_ajuste('folio_digitos', 4)) || 4;
-  return prefijo + '-' + String(n).padStart(dig, '0');
+  return folio;
 }
 
 
@@ -624,4 +656,4 @@ function _registrarSinCredencial(nombre, num, area) {
 }
 
 /* Versión del paquete (detector de archivos desactualizados) */
-var __V03 = '2026-12-02e';
+var __V03 = '2026-12-04a';

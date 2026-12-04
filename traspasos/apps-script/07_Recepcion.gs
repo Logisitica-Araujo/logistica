@@ -36,8 +36,7 @@ function apiRecepcion(token, d) {
       if ((Number(d.lleva[f]) < Number((d.max || {})[f] || 0)) && !String((d.motivos || {})[f] || '').trim()) throw new Error(f + ': elige por qué se quedan los demás bultos.');
     });
     return _conCandado(function () {
-      const mapa = {};
-      _traspasos().forEach(function (t) { mapa[R.limpio(t.folio)] = t; });
+      const mapa = _mapaDe((d.folios || []).slice(0, 200));     // solo los de este lote, directo de sus renglones
       const movs = [], avisos = [], resultados = [], vistos = {}, dejados = [];
 
       (d.folios || []).slice(0, 200).forEach(function (x) {
@@ -198,8 +197,7 @@ function apiImprimirEnRecepcion(token, folios) {
     const A = _areas();
     const lista = [].concat(folios || []).map(R.folioDe).filter(Boolean);
     if (!lista.length) throw new Error('No hay folios para imprimir.');
-    const mapa = {};
-    _traspasos().forEach(function (t) { mapa[R.limpio(t.folio)] = t; });
+    const mapa = _mapaDe(lista);      // solo los que se van a imprimir
     const listos = [], etiquetas = [], movs = [];
     lista.forEach(function (k) {
       const t = mapa[k];
@@ -267,4 +265,4 @@ function alertarSinSalida() {
 }
 
 /* Versión del paquete (detector de archivos desactualizados) */
-var __V07 = '2026-12-03f';
+var __V07 = '2026-12-04a';

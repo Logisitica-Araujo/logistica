@@ -246,6 +246,17 @@ function _tb(nombre) {
       return hall.map(function (r) { return self._objetos(sh.getRange(r.getRow(), 1, 1, lc).getValues(), r.getRow())[0]; }).filter(Boolean)
         .sort(function (a, b) { return a._fila - b._fila; });
     },
+    /** Renglones cuya columna h es alguno de `valores` (UNA búsqueda para todos; tolera espacios alrededor). */
+    dondeVarios: function (h, valores) {
+      const n = sh.getLastRow() - TR.FILA_ENC, c = this.col(h) + 1, self = this;
+      const vs = (valores || []).map(function (v) { return String(v || '').trim(); }).filter(String);
+      if (n <= 0 || !vs.length) return [];
+      const esc = function (v) { return v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
+      const patron = '\\s*(' + vs.map(esc).join('|') + ')\\s*';
+      const hall = sh.getRange(TR.FILA_ENC + 1, c, n, 1).createTextFinder(patron).useRegularExpression(true).matchEntireCell(true).matchCase(false).findAll();
+      return hall.map(function (r) { return self._objetos(sh.getRange(r.getRow(), 1, 1, lc).getValues(), r.getRow())[0]; }).filter(Boolean)
+        .sort(function (a, b) { return a._fila - b._fila; });
+    },
     /** Valores de UNA columna (rápido: no trae las demás). */
     columna: function (h) {
       const n = sh.getLastRow() - TR.FILA_ENC;
@@ -332,4 +343,4 @@ function _ajuste(clave, porDefecto) {
 }
 
 /* Versión del paquete (detector de archivos desactualizados) */
-var __V01 = '2026-12-03f';
+var __V01 = '2026-12-04a';

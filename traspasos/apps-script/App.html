@@ -339,7 +339,7 @@ function entrar(area, pin) {
 /* ---------- Detector de archivos desactualizados (solo lo ven los administradores) ----------
  * Cada archivo trae la versión del paquete. Si en Apps Script alguno es viejo o falta, se dice cuál. */
 /* Versión que debe tener cada archivo (al cambiar un archivo, se sube SU versión aquí y en el archivo). */
-var VERSIONES = { '01_Config': '2026-12-03f', '02_Reglas': '2026-12-02c', '03_Datos': '2026-12-02e', '04_Api': '2026-12-03f', '05_Instalar': '2026-12-03e', '06_Cajas': '2026-12-02c', '07_Recepcion': '2026-12-03f', '08_Botican': '2026-12-02c', '09_Domicilio': '2026-12-02c', '10_Archivo': '2026-12-02c', '11_Fondos': '2026-12-03f', 'Fondos.html': '2026-12-03f', 'Estilos': '2026-12-03b' };
+var VERSIONES = { '01_Config': '2026-12-04a', '02_Reglas': '2026-12-02c', '03_Datos': '2026-12-04a', '04_Api': '2026-12-04a', '05_Instalar': '2026-12-03e', '06_Cajas': '2026-12-02c', '07_Recepcion': '2026-12-04a', '08_Botican': '2026-12-02c', '09_Domicilio': '2026-12-02c', '10_Archivo': '2026-12-02c', '11_Fondos': '2026-12-03f', 'Fondos.html': '2026-12-03f', 'Estilos': '2026-12-03b' };
 function revisarArchivos() {
   if (!S.ctx || !S.ctx.puedeAdmin) return;
   var malos = [];
@@ -919,7 +919,7 @@ function etiquetaHTML(t, b, rp, pantalla) {
  */
 var PUNTO = 0.125;
 /** Versión de la página (sale en ❓ Ayuda). Sirve para saber si ya se publicó lo último. */
-var VERSION_PAGINA = '2026-12-03f · recepción rápida';
+var VERSION_PAGINA = '2026-12-04a · acciones rápidas';
 function bcHTML(code, anchoMm, altoMm) {
   return '<div class="bcw"><svg class="bc" data-code="' + esc(code) + '" data-w="' + anchoMm + '" data-h="' + altoMm + '"></svg></div>';
 }

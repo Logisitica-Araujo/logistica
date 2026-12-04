@@ -160,7 +160,7 @@ function apiDatos(token, verCliente) {
     const ver = _verDatos();
     if (verCliente && verCliente === ver) return { sinCambios: true, ver: ver };
     const A = _areas();
-    const todos = _traspasos().filter(function (t) { return t.estatus !== 'ELIMINADO'; });
+    const todos = _traspasosEnMemoria(ver).filter(function (t) { return t.estatus !== 'ELIMINADO'; });
     // En pantalla: lo que sigue en camino (siempre) y lo terminado de los últimos N días (CFG_Ajustes → dias_visibles, 60).
     // Lo más viejo no se borra: se consulta con apiHistorial o con el buscador de folio.
     const dias = Number(_ajuste('dias_visibles', 60)) || 60;
@@ -392,7 +392,7 @@ function apiCrear(token, d) {
       ]);
       _tb(TR.H.ETIQUETAS).agregarVarias(_etiquetasObj(t, lista, 'ORIGINAL', persona.nombre, ''));
       _aviso(dest, folio, 'Nuevo traspaso para ti desde ' + R.nom(A, me));
-      const nuevo = _tObj(_buscarFila(folio));
+      const nuevo = _tObj(fila);          // ya lo tenemos: no hace falta volver a leer la hoja
       delete nuevo.cred; delete nuevo._fila;
       return nuevo;
     });
@@ -450,8 +450,6 @@ function apiConfirmarLote(token, d) {
     });
 
     const res = _conCandado(function () {
-      const mapa = {};
-      _traspasos().forEach(function (t) { mapa[R.limpio(t.folio)] = t; });
       const movs = [], avisos = [], resultados = [], vistos = {};
 
       // Si escanearon la etiqueta de una CAJA, se reciben todos los traspasos que trae.
@@ -462,6 +460,8 @@ function apiConfirmarLote(token, d) {
         if (cajas[k]) { cajasTocadas[k] = true; cajas[k].traspasos.forEach(function (f) { items.push({ folio: f, faltan: false }); }); }
         else { items.push(it); if (it.caja && cajas[R.folioDe(it.caja)]) cajasTocadas[R.folioDe(it.caja)] = true; }
       });
+      // Solo los traspasos de este lote, directo de sus renglones (no toda la hoja)
+      const mapa = _mapaDe(items.slice(0, 300).map(function (it) { return it.folio; }));
 
       items.slice(0, 300).forEach(function (it) {
         const k = R.folioDe(it.folio);
@@ -864,4 +864,4 @@ function apiAdminResolver(token, idSolicitud, aprobar, comentario) {
 }
 
 /* Versión del paquete (detector de archivos desactualizados) */
-var __V04 = '2026-12-03f';
+var __V04 = '2026-12-04a';
