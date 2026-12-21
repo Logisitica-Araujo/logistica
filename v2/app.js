@@ -10,7 +10,7 @@
  *     cada paso (borrador).
  *   • Cada error trae el código de ERRORES_Y_SOLUCIONES.md.
  ***********************************************************************/
-var VERSION_APP = '2.14.1';
+var VERSION_APP = '2.15.0';
 var API = window.APPG_API || '';
 var ESPERA_MS = 30000;
 var CADA_SEG = 45;          // cada cuánto revisa si hay tareas nuevas (con la app abierta)
@@ -26,14 +26,16 @@ var DB = (function () {
   function abrir() {
     if (db) return Promise.resolve(db);
     return new Promise(function (res, rej) {
+      // 2.15.0: si el almacén del celular (IndexedDB) no contesta en 4 s, se sigue sin él en vez de quedarse en "Abriendo…".
+      var reloj = setTimeout(function () { rej(new Error('IndexedDB no contestó')); }, 4000);
       var r = indexedDB.open('gestores2', 1);
       r.onupgradeneeded = function (e) {
         var d = e.target.result;
         d.createObjectStore('kv', { keyPath: 'k' });
         d.createObjectStore('cola', { keyPath: 'idLocal' });
       };
-      r.onsuccess = function () { db = r.result; res(db); };
-      r.onerror = function () { rej(r.error); };
+      r.onsuccess = function () { clearTimeout(reloj); db = r.result; res(db); };
+      r.onerror = function () { clearTimeout(reloj); rej(r.error); };
     });
   }
   function tx(st, modo, fn) {
@@ -105,17 +107,32 @@ var SONIDOS = {
   entregado:   { vibra: [80, 60, 200], notas: [{ f: 784, d: .5, tipo: 'campana', v: .8 }, { f: 1568, t: .16, d: 1.4, tipo: 'campana' }] },
   error:       { vibra: [100, 60, 100, 60, 100], notas: [{ f: 659, d: .2, tipo: 'suave' }, { f: 523, t: .16, d: .2, tipo: 'suave' }, { f: 349, t: .32, d: .45, tipo: 'suave' }] },
   noEntregado: { vibra: [50, 50, 50], notas: [{ f: 587, d: .3, tipo: 'marimba' }, { f: 587, t: .14, d: .35, tipo: 'marimba' }] },
-  subido:      { vibra: [40], notas: [{ f: 400, hasta: 1200, d: .35, tipo: 'suave', v: .7 }] }
+  subido:      { vibra: [40], notas: [{ f: 400, hasta: 1200, d: .35, tipo: 'suave', v: .7 }] },
+  // 2.15.0 · Escaneo en dos tiempos:
+  //   leido      = bip corto y agudo AL INSTANTE de leer la etiqueta (ya puedes pasar a la siguiente).
+  //   registrado = "ding-ding" que sube, cuando el servidor CONFIRMA que quedó registrado.
+  leido:       { vibra: [25], notas: [{ f: 2349, d: .05, tipo: 'suave', v: .9 }] },
+  registrado:  { vibra: [40, 50, 90], notas: [{ f: 988, d: .18, tipo: 'campana', v: .8 }, { f: 1319, t: .11, d: .35, tipo: 'campana', v: .9 }] }
 };
 var AC = null, SALIDA_AUDIO = null;
+function prepararAudio() {
+  AC = new (window.AudioContext || window.webkitAudioContext)();
+  var comp = AC.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
+  SALIDA_AUDIO = AC.createGain(); SALIDA_AUDIO.gain.value = 0.9; SALIDA_AUDIO.connect(comp); comp.connect(AC.destination);
+}
+/* 2.15.0: el celular solo deja sonar después de un toque en la pantalla. Al tocar "Escanear" se despierta el audio
+   (con un sonido mudo), así el PRIMER código leído ya suena. */
+function desbloquearAudio() {
+  try {
+    if (!AC) prepararAudio();
+    if (AC.state === 'suspended') AC.resume();
+    var b = AC.createBuffer(1, 1, 22050), src = AC.createBufferSource(); src.buffer = b; src.connect(AC.destination); src.start(0);
+  } catch (e) {}
+}
 function sonido(nombre) {
   var sn = SONIDOS[nombre] || SONIDOS.escaneo;
   try {
-    if (!AC) {
-      AC = new (window.AudioContext || window.webkitAudioContext)();
-      var comp = AC.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
-      SALIDA_AUDIO = AC.createGain(); SALIDA_AUDIO.gain.value = 0.9; SALIDA_AUDIO.connect(comp); comp.connect(AC.destination);
-    }
+    if (!AC) prepararAudio();
     if (AC.state === 'suspended') AC.resume();
     var t0 = AC.currentTime + 0.03;
     sn.notas.forEach(function (n) { notaAudio(n, t0); });
@@ -146,8 +163,11 @@ function srv(accion, datos) {
   var cuerpo = Object.assign({}, datos || {}, { accion: accion, token: S.token });
   var ctrl = window.AbortController ? new AbortController() : null;
   var t = setTimeout(function () { if (ctrl) ctrl.abort(); }, ESPERA_MS);
-  return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(cuerpo), signal: ctrl ? ctrl.signal : undefined, redirect: 'follow' })
-    .then(function (r) { return r.text(); })
+  // 2.15.0: aunque el celular no sepa cancelar (AbortController), la espera nunca pasa de ESPERA_MS + 5 s.
+  var limite = new Promise(function (ok, no) { setTimeout(function () { no({ name: 'AbortError' }); }, ESPERA_MS + 5000); });
+  var pedido = fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(cuerpo), signal: ctrl ? ctrl.signal : undefined, redirect: 'follow' })
+    .then(function (r) { return r.text(); });
+  return Promise.race([pedido, limite])
     .then(function (txt) {
       clearTimeout(t);
       var d; try { d = JSON.parse(txt); } catch (e) { throw errCod('APP-01', 'El servidor contestó algo raro. Intenta en un momento.', true); }
@@ -190,12 +210,27 @@ function arrancar() {
   if (!S.token) return vistaLogin();
   DB.get('inicio').then(function (d) {
     if (d) { S.datos = d; S.vistos = d._vistos || null; aplicarTema(); decidirPrimeraVista(); }
-    else cargando('Cargando tu día…');
+    else { cargando('Cargando tu día…'); avisoLento(); }
     actualizar(true);
   });
   setTimeout(ofrecerBorrador, 800);
 }
 
+/* 2.15.0: si cargar tarda, se dice qué pasa (en vez de un círculo que gira sin explicación). */
+function avisoLento() {
+  setTimeout(function () {
+    var c = $('cargando'); if (!c || S.datos) return;
+    c.querySelector('span').innerHTML = 'El servidor está tardando.<br>Sigue intentando, no cierres la app…';
+  }, 12000);
+}
+/* 2.15.0: "Reparar la app" borra SOLO la copia de la app guardada en el celular (archivos viejos) y la vuelve a bajar.
+   NO borra tu sesión ni lo que tengas por subir (eso vive aparte, en el almacén del celular). */
+function repararApp() {
+  var tareas = [];
+  if ('serviceWorker' in navigator) tareas.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }).catch(function () {}));
+  if (window.caches) tareas.push(caches.keys().then(function (ns) { return Promise.all(ns.filter(function (n) { return n.indexOf('gestores2-') === 0; }).map(function (n) { return caches.delete(n); })); }).catch(function () {}));
+  Promise.all(tareas).then(function () { location.reload(); });
+}
 function decidirPrimeraVista() {
   var d = S.datos;
   if (leer('debeCambiar') === '1') return vistaCambiarClave(true);
@@ -282,7 +317,8 @@ function avisarNuevos(lista) {
 
 function pantallaSinDatos(e) {
   pintar('<div class="login"><div class="arriba"><img src="../iconos/icono-192.png" alt=""><b>No pude cargar tu día</b><span>' + esc(e.message) + '</span></div>' +
-    '<div class="abajo"><div class="aviso warn">Tu sesión sigue abierta. En cuanto haya señal se carga solo.</div><button class="btn" onclick="cargando(\'Cargando…\');actualizar(true)">Reintentar</button></div></div>');
+    '<div class="abajo"><div class="aviso warn">Tu sesión sigue abierta. En cuanto haya señal se carga solo.</div><button class="btn" onclick="cargando(\'Cargando…\');avisoLento();actualizar(true)">Reintentar</button>' +
+    '<button class="btn linea" onclick="repararApp()">Reparar la app</button><p class="nota">"Reparar" vuelve a bajar la app. No cierra tu sesión ni borra lo que tengas por subir.</p></div></div>');
 }
 
 /* ==================== Entrar ==================== */
@@ -305,6 +341,8 @@ function entrar(ev) {
   srv('login', { usuario: u, clave: c, dispositivo: navigator.userAgent.slice(0, 160) }).then(function (d) {
     S.token = d.token; guardar('token', d.token); guardar('nombre', d.nombre);
     guardar('debeCambiar', d.debeCambiar ? '1' : '0');
+    S.actualizando = false;   // 2.15.0: si había una consulta vieja colgada, no deja la pantalla en "Entrando…"
+    avisoLento();
     return actualizar(true);
   }).catch(function (e) {
     quitarCargando();
@@ -794,6 +832,9 @@ function vistaLleva() {
   S.vista = 'lleva'; pararEscaner();
   var d = S.datos;
   var html = '<div class="barra"><button class="volver" onclick="vistaInicio()" aria-label="Volver">' + IC.atras + '</button><div class="titulo"><b>Lo que llevo</b><small>Traspasos y recolecciones por entregar</small></div></div><div class="cuerpo con-nav">';
+  // 2.15.0 · Dejar varios juntos (mismo lugar, una foto)
+  if (d.lleva.length > 1) html += '<button class="esp-btn" onclick="S.lote=null;vistaEntregaLote()"><span class="ic">📦</span><span><b>Dejar varios en un mismo lugar</b><small>Marca los que dejas juntos: un solo lugar y una sola foto</small></span></button>' +
+    '<button class="b" style="width:100%;margin-bottom:12px" onclick="S.lote=null;vistaEscaner(\'varios\')">O escanéalos uno tras otro</button>';
   if (!d.lleva.length) html += '<div class="vacio"><b>No llevas nada pendiente</b><span>Lo que recolectes con el escáner aparece aquí. Cuando el destino le da entrada, se quita solo.</span></div>';
   d.lleva.forEach(function (l, i) {
     var tras = l.tipo === 'TRASPASO';
@@ -1065,23 +1106,33 @@ function verCola() {
 }
 
 /* ==================== Escáner ==================== */
+/* 2.15.0 · Tres modos del escáner:
+     recolectar = lo recojo (bip al leer · ding-ding cuando el servidor lo confirma) · se pueden leer varios seguidos
+     entregar   = leo UNO y se abre su pantalla de entrega
+     varios     = leo VARIOS de "Lo que llevo" y después los dejo todos juntos en un mismo lugar (una foto) */
 function vistaEscaner(modo) {
+  desbloquearAudio();
   S.vista = 'escaner'; S.modoScan = modo || S.modoScan; pararEscaner();
   if (S.modoScan === 'recolectar') S.leidos = S.leidos || [];
+  if (S.modoScan === 'varios') S.lote = S.lote || { sel: {}, orden: [], lugar: '', otro: '', foto: null, recibio: '', nota: '' };
+  var m = S.modoScan, tit = { recolectar: 'Leídos', entregar: 'Lee el folio que vas a entregar', varios: 'Para dejar juntos' }[m],
+      sub = { recolectar: 'Bip = leído · ding-ding = registrado', entregar: 'Se abre su pantalla de entrega', varios: 'Lee todo lo que dejas en el mismo lugar' }[m];
   pintar('<div class="escaner"><div class="top"><button class="volver" onclick="salirEscaner()" aria-label="Volver">' + IC.atras + '</button>' +
-    '<div class="modo"><button class="' + (S.modoScan === 'recolectar' ? 'act' : '') + '" onclick="vistaEscaner(\'recolectar\')">Recolectar</button>' +
-    '<button class="' + (S.modoScan === 'entregar' ? 'act' : '') + '" onclick="vistaEscaner(\'entregar\')">Entregar</button></div></div>' +
+    '<div class="modo modo3"><button class="' + (m === 'recolectar' ? 'act' : '') + '" onclick="vistaEscaner(\'recolectar\')">Recolectar</button>' +
+    '<button class="' + (m === 'entregar' ? 'act' : '') + '" onclick="vistaEscaner(\'entregar\')">Entregar</button>' +
+    '<button class="' + (m === 'varios' ? 'act' : '') + '" onclick="vistaEscaner(\'varios\')">Dejar varios</button></div></div>' +
     '<div class="visor" id="visor"></div><div class="ctrl-cam" id="ctrlCam"></div>' +
-    '<div class="leidos"><div class="titulo"><b>' + (S.modoScan === 'recolectar' ? 'Leídos' : 'Lee el folio que vas a entregar') + '</b><span>' +
-    (S.modoScan === 'recolectar' ? 'Ya se ven en el rastreo' : 'Se abre su pantalla de entrega') + '</span></div><div id="listaLeidos"></div>' +
+    '<div class="leidos"><div class="titulo"><b id="titLeidos">' + tit + '</b><span>' + sub + '</span></div><div id="listaLeidos"></div>' +
     '<form class="teclear" onsubmit="teclear(event)"><input class="campo" id="inCodigo" placeholder="O teclea el folio" autocapitalize="characters" autocomplete="off"><button class="b" style="height:50px">OK</button></form>' +
     '<button class="b" onclick="codigoDeFoto()">No lo lee: tomar foto del código</button>' +
-    (S.modoScan === 'recolectar' ? '<button class="btn" onclick="salirEscaner()">Listo</button>' : '') + '</div></div>');
+    (m === 'recolectar' ? '<button class="btn" onclick="salirEscaner()">Listo</button>' : '') +
+    (m === 'varios' ? '<button class="btn verde" id="btnLote" onclick="pararEscaner();vistaEntregaLote()">Siguiente: dónde los dejas</button>' : '') + '</div></div>');
   pintarLeidos();
   S.escaner = abrirCamara('visor', 'ctrlCam', alLeer, function (m) { var v = $('visor'); if (v) v.innerHTML = '<div class="visor-err">' + esc(m) + '</div>'; });
 }
 function salirEscaner() {
   pararEscaner();
+  if (S.porMandar && S.porMandar.codigos.length) { clearTimeout(S.porMandar.reloj); mandarLote(); }   // lo leído al último no se queda sin mandar
   var ok = (S.leidos || []).filter(function (l) { return l.estado === 'ok'; });
   S.leidos = [];
   if (S.modoScan === 'recolectar' && ok.length) return waRecoleccion(ok.slice().reverse(), 'vistaInicio()');   // lo recolectado: opción de mandarlo por WhatsApp
@@ -1094,18 +1145,37 @@ function alLeer(texto, tecleado) {
   var codigo = String(texto || '').trim().toUpperCase();
   if (!codigo) return;
   if (S.modoScan === 'entregar') return entregarLeido(codigo);
+  if (S.modoScan === 'varios') return marcarParaLote(codigo);
   // Tecleado a mano: primero "¿Es este?" (evita el error de dedo). Escaneado: la etiqueta manda.
   if (tecleado && S.modoScan === 'recolectar' && typeof confirmarTecleado === 'function' && confirmarTecleado(codigo)) return;
   if (S.leidos.some(function (l) { return clave(l.codigo) === clave(codigo); }) || S.datos.lleva.some(function (l) { return clave(l.codigo) === clave(codigo); })) {
     sonido('escaneoMal'); return toast('Ya leíste ' + codigo);
   }
-  var l = { codigo: codigo, estado: 'esp', texto: 'Registrando…' };
-  S.leidos.unshift(l); pintarLeidos(); beep();
-  mandarRecoleccion([codigo], [l]);
+  var l = { codigo: codigo, estado: 'esp', texto: 'Leído · registrando…' };
+  S.leidos.unshift(l); pintarLeidos();
+  sonido('leido');            // 1er sonido: AL INSTANTE. Ya puedes leer el siguiente.
+  ponerEnLote(codigo, l);     // se juntan y van al servidor en un solo envío
 }
-function mandarRecoleccion(codigos, items) {
-  srv('recolectar', { codigos: codigos }).then(function (d) { aplicarResultados(d.resultados, items); actualizar(); })
+/* 2.15.0 · Envío en lote ("batch"): los códigos leídos en el mismo momento se mandan JUNTOS en una sola consulta
+   (el servidor ya acepta varios: hasta 60). Antes iba una consulta por código y, con el servidor lento, se hacía fila. */
+var LOTE_ESPERA_MS = 700;
+function ponerEnLote(codigo, item) {
+  S.porMandar = S.porMandar || { codigos: [], items: [], reloj: null };
+  S.porMandar.codigos.push(codigo); S.porMandar.items.push(item);
+  clearTimeout(S.porMandar.reloj);
+  S.porMandar.reloj = setTimeout(mandarLote, LOTE_ESPERA_MS);
+}
+function mandarLote() {
+  var p = S.porMandar; if (!p || !p.codigos.length) return;
+  if (S.mandandoLote) { p.reloj = setTimeout(mandarLote, 400); return; }   // espera a que conteste el envío anterior
+  S.porMandar = null; S.mandandoLote = true;
+  mandarRecoleccion(p.codigos, p.items, function () { S.mandandoLote = false; });
+}
+function mandarRecoleccion(codigos, items, alTerminar) {
+  var fin = function () { if (alTerminar) alTerminar(); };
+  srv('recolectar', { codigos: codigos }).then(function (d) { fin(); aplicarResultados(d.resultados, items); actualizar(); })
     .catch(function (e) {
+      fin();
       if (!e.red) { items.forEach(function (l) { l.estado = 'mal'; l.texto = e.message; }); return pintarLeidos(); }
       // Sin señal no se puede revisar si ya lo recolectó alguien: se registra y el servidor avisa a Administración si era repetido.
       var forz = codigos.map(function (c) { return Object.assign(typeof c === 'object' ? c : { codigo: c }, { forzar: true, sinSenal: true }); });
@@ -1115,21 +1185,28 @@ function mandarRecoleccion(codigos, items) {
     });
 }
 function aplicarResultados(res, items) {
+  var buenos = 0;
   res.forEach(function (r, i) {
     var l = items[i] || {};
     l.codigo = r.codigo;
     if (r.apartadoPor) { l.estado = 'mal'; l.texto = r.mensaje; l.aviso = r; sonido('escaneoMal'); avisoRecoleccion(l); return; }
     if (r.duplicado || r.noExiste) { l.estado = 'mal'; l.texto = r.mensaje; l.aviso = r; sonido('escaneoMal'); avisoRecoleccion(l); return; }
-    if (r.ok) { l.aviso = null; l.origen = r.origen; l.destino = r.destino + (r.direccion ? ' (' + r.direccion + ')' : ''); l.contenido = r.contenido; l.estado = 'ok'; l.texto = 'Va a ' + (r.destino || '—') + (r.direccion ? ' · ' + r.direccion : '') + (r.enPedidos ? ' · ya está en tus pedidos' : ''); }
+    if (r.ok) { buenos++; l.aviso = null; l.origen = r.origen; l.destino = r.destino + (r.direccion ? ' (' + r.direccion + ')' : ''); l.contenido = r.contenido; l.estado = 'ok'; l.texto = 'Registrado · va a ' + (r.destino || '—') + (r.direccion ? ' · ' + r.direccion : '') + (r.enPedidos ? ' · ya está en tus pedidos' : ''); }
     else if (r.pideDestino) { l.estado = 'esp'; l.texto = r.mensaje; l.pideDestino = true; }
     else { l.estado = 'mal'; l.texto = r.mensaje; if (!r.repetido) sonido('escaneoMal'); }
   });
+  // 2do sonido: CONFIRMADO por el servidor. Un "ding-ding" por cada uno (máximo 3 seguidos para no encimarse).
+  for (var k = 0; k < Math.min(buenos, 3); k++) setTimeout(function () { sonido('registrado'); }, k * 450);
   pintarLeidos();
 }
 function avisarRecoleccionesSubidas(d) { if (d && d.resultados) toast('Recolecciones registradas: ' + d.resultados.filter(function (r) { return r.ok; }).length, 'ok'); }
 function pintarLeidos() {
   var c = $('listaLeidos'); if (!c) return;
+  if (S.modoScan === 'varios') return pintarLoteEscaner();
   if (S.modoScan !== 'recolectar') { c.innerHTML = ''; return; }
+  var tl = $('titLeidos'), L = S.leidos || [];
+  if (tl) { var ok = L.filter(function (x) { return x.estado === 'ok'; }).length, esp = L.filter(function (x) { return x.estado === 'esp'; }).length;
+    tl.textContent = 'Leídos ' + L.length + (L.length ? ' · ✓ ' + ok + (esp ? ' · registrando ' + esp : '') : ''); }
   c.innerHTML = (S.leidos || []).slice(0, 12).map(function (l, i) {
     return '<div class="leido ' + l.estado + '"><span class="ic">' + (l.estado === 'ok' ? '✓' : l.estado === 'mal' ? '!' : '…') + '</span><span class="tx"><b>' + esc(l.codigo) + '</b><span>' + esc(l.texto) + '</span></span>' +
       (l.pideDestino ? '<button class="b" onclick="pedirDestino(' + i + ')">Destino</button>' : '') +
@@ -1177,6 +1254,107 @@ function entregarLeido(codigo) {
   var j = S.datos.pedidos.findIndex(function (p) { return clave(p.id) === k; });
   if (j >= 0) { beep(); pararEscaner(); S.volverA = 'pedidos'; return abrirCierre('PEDIDO', j, 'ENTREGADO'); }
   sonido('escaneoMal'); toast(codigo + ' no está en lo que llevas. Recolecta primero.', 'err');
+}
+
+/* ==================== 2.15.0 · Dejar varios en un mismo lugar ====================
+   Usa la acción "cerrarVarios" que el servidor YA tiene (la usa Facturación desde la 0.4.0): no hay que cambiar el servidor.
+   Cada uno queda como su propio cierre (mismo lugar, misma foto, misma hora), igual que si los entregaras uno por uno. */
+function loteNuevo() { return { sel: {}, orden: [], lugar: '', otro: '', foto: null, recibio: '', nota: '' }; }
+function marcarParaLote(codigo) {
+  S.lote = S.lote || loteNuevo();
+  var k = clave(codigo), x = S.datos.lleva.filter(function (l) { return clave(l.codigo) === k; })[0];
+  if (!x) { sonido('escaneoMal'); return toast(codigo + ' no está en lo que llevas. Recolecta primero.', 'err'); }
+  if (S.lote.sel[x.codigo]) { sonido('escaneoMal'); return toast('Ya leíste ' + x.codigo); }
+  sonido('leido');
+  S.lote.sel[x.codigo] = true; S.lote.orden.unshift(x.codigo);
+  if (!S.lote.lugar && x.destinoSucursal) S.lote.lugar = x.destinoSucursal;   // sugiere el destino del primero
+  setTimeout(function () { sonido('registrado'); }, 160);   // aquí no hay que esperar al servidor: ya está en tu lista
+  pintarLeidos();
+}
+function pintarLoteEscaner() {
+  var c = $('listaLeidos'); if (!c) return;
+  var L = S.lote || loteNuevo(), tl = $('titLeidos'), b = $('btnLote');
+  // la lista sigue lo que está marcado (también lo que marcaste o quitaste en la pantalla de "Dejar varios")
+  L.orden = L.orden.filter(function (c) { return L.sel[c]; });
+  Object.keys(L.sel).forEach(function (c) { if (L.sel[c] && L.orden.indexOf(c) < 0) L.orden.push(c); });
+  var n = L.orden.length;
+  if (tl) tl.textContent = 'Para dejar juntos · ' + n;
+  if (b) { b.disabled = !n; b.textContent = n ? 'Siguiente: dónde dejas los ' + n : 'Lee lo que vas a dejar'; }
+  c.innerHTML = L.orden.slice(0, 12).map(function (cod) {
+    var x = S.datos.lleva.filter(function (l) { return l.codigo === cod; })[0] || {};
+    return '<div class="leido ok"><span class="ic">✓</span><span class="tx"><b>' + esc(cod) + '</b><span>' + esc((x.tipo === 'PEDIDO' ? 'Pedido' : 'Traspaso') + (x.destino ? ' · va a ' + x.destino : '')) + '</span></span>' +
+      '<button class="b rojo" onclick="quitarDeLote(\'' + esc(cod).replace(/'/g, "\\'") + '\')">Quitar</button></div>';
+  }).join('');
+}
+function quitarDeLote(cod) {
+  if (!S.lote) return;
+  delete S.lote.sel[cod]; S.lote.orden = S.lote.orden.filter(function (c) { return c !== cod; });
+  if (S.vista === 'escaner') pintarLeidos(); else vistaEntregaLote();
+}
+function lotePres() {
+  var L = S.lote; if (!L) return;
+  if ($('selLugarLote')) L.lugar = $('selLugarLote').value;
+  if ($('inOtroLote')) L.otro = $('inOtroLote').value;
+  if ($('inRecLote')) L.recibio = $('inRecLote').value;
+  if ($('inNotaLote')) L.nota = $('inNotaLote').value;
+}
+function loteMarcados() { var L = S.lote || {}; return S.datos.lleva.filter(function (l) { return L.sel && L.sel[l.codigo]; }); }
+function loteFotoObligatoria(marc) { return marc.some(function (x) { return x.tipo === 'PEDIDO'; }); }   // un pedido BOTICAN que se deja en sucursal siempre lleva foto
+function vistaEntregaLote() {
+  S.lote = S.lote || loteNuevo();
+  S.vista = 'lote'; pararEscaner();
+  var L = S.lote, marc = loteMarcados(), fotoObl = loteFotoObligatoria(marc), sucs = S.datos.sucursales || [];
+  var html = '<div class="barra"><button class="volver" onclick="lotePres();vistaLleva()" aria-label="Volver">' + IC.atras + '</button><div class="titulo"><b>Dejar varios en un mismo lugar</b>' +
+    '<small>' + marc.length + ' marcado' + (marc.length === 1 ? '' : 's') + ' · un solo lugar y una sola foto</small></div></div><div class="cuerpo">';
+  html += '<div class="bloque"><div class="cab-b"><span class="paso' + (marc.length ? ' ok' : '') + '">1</span><b>¿Qué dejas?</b><span class="opc">marca o quita</span></div>';
+  S.datos.lleva.forEach(function (x, i) {
+    html += '<label class="marca"><input type="checkbox" ' + (L.sel[x.codigo] ? 'checked' : '') + ' onchange="lotePres();S.lote.sel[S.datos.lleva[' + i + '].codigo]=this.checked;vistaEntregaLote()">' +
+      '<span class="tx"><b class="mono">' + esc(x.codigo) + ' · ' + (x.tipo === 'PEDIDO' ? 'PEDIDO' : 'TRASPASO') + '</b><span>' + esc((x.destino ? 'Va a ' + x.destino : '') + (x.contenido ? ' · ' + x.contenido : '')) + '</span></span></label>';
+  });
+  html += '<button class="b" style="width:100%" onclick="lotePres();vistaEscaner(\'varios\')">Escanear para marcar</button></div>';
+  var lugarOk = L.lugar && (L.lugar !== 'Otro lugar' || String(L.otro).trim());
+  html += '<div class="bloque"><div class="cab-b"><span class="paso' + (lugarOk ? ' ok' : '') + '">2</span><label class="et" for="selLugarLote" style="flex:1">¿Dónde los dejas?</label><span class="req">obligatorio</span></div>' +
+    '<select class="campo" id="selLugarLote" onchange="lotePres();vistaEntregaLote()"><option value="">— Elige la sucursal o lugar —</option>' +
+    sucs.map(function (x) { return '<option' + (x.nombre === L.lugar ? ' selected' : '') + '>' + esc(x.nombre) + '</option>'; }).join('') +
+    '<option' + (L.lugar === 'Otro lugar' ? ' selected' : '') + '>Otro lugar</option></select>' +
+    (L.lugar === 'Otro lugar' ? '<input class="campo" id="inOtroLote" placeholder="Escribe el lugar (ej. Oficinas · Logística)" value="' + esc(L.otro) + '" oninput="S.lote.otro=this.value">' : '');
+  var distintos = marc.filter(function (x) { return x.destinoSucursal && L.lugar && L.lugar !== 'Otro lugar' && x.destinoSucursal !== L.lugar; });
+  if (distintos.length) html += '<div class="aviso warn">' + distintos.length + ' de los marcados iba' + (distintos.length > 1 ? 'n' : '') + ' a otro lugar (' + esc(distintos.map(function (x) { return x.codigo + ' → ' + x.destinoSucursal; }).join(', ')) + '). Si es correcto, sigue; si no, quítalo de la lista.</div>';
+  html += '</div>';
+  html += '<div class="bloque"><div class="cab-b"><span class="paso' + (L.foto ? ' ok' : '') + '">3</span><b>Foto de la entrega</b>' + (fotoObl ? '<span class="req">obligatoria</span>' : '<span class="opc">opcional</span>') + '</div>' +
+    (L.foto ? '<div class="previa"><img src="' + L.foto + '" alt="Foto tomada"><button onclick="lotePres();tomarFoto()">Repetir</button></div>'
+            : '<button class="zona-foto" onclick="lotePres();tomarFoto()">' + IC.cam + '<b>Tomar foto</b><small>Una foto para ' + (marc.length === 1 ? 'el marcado' : 'los ' + marc.length) + ': que se vean los paquetes</small></button>') +
+    '<label class="et" for="inRecLote">¿Quién recibió? <span class="opc">(opcional)</span></label><input class="campo" id="inRecLote" autocomplete="off" value="' + esc(L.recibio) + '" oninput="S.lote.recibio=this.value">' +
+    '<label class="et" for="inNotaLote">Nota <span class="opc">(opcional)</span></label><input class="campo" id="inNotaLote" autocomplete="off" value="' + esc(L.nota) + '" oninput="S.lote.nota=this.value"></div>';
+  html += '<p class="nota">Revisa todo antes de guardar: aquí puedes cambiar cualquier dato. Cada uno queda registrado por separado, con este lugar y esta foto.</p></div>' +
+    '<div class="pie"><button class="btn verde" ' + (marc.length ? '' : 'disabled') + ' onclick="guardarLote()">' + (marc.length ? 'Guardar · dejé ' + (marc.length === 1 ? 'el marcado' : 'los ' + marc.length) : 'Marca lo que dejas') + '</button></div>';
+  pintar(html);
+}
+function guardarLote() {
+  lotePres();
+  var L = S.lote, marc = loteMarcados();
+  if (!marc.length) return;
+  var lugar = L.lugar === 'Otro lugar' ? String(L.otro || '').trim() : L.lugar;
+  if (!lugar) return falla(errCod('CAP-01', 'Elige dónde los dejas.'));
+  if (loteFotoObligatoria(marc) && !L.foto) return falla(errCod('CAP-04', 'Falta la foto (llevas un pedido).'));
+  cargando('Guardando…');
+  obtenerGPS().then(function (g) {
+    var items = marc.map(function (x) { return { idLocal: idLocal(), tipo: x.tipo === 'TRASPASO' ? 'TRASPASO' : 'RECOLECCION', id: x.codigo, fila: '', clase: x.clase || '' }; });
+    var datos = { idLocal: idLocal(), items: items, resultado: 'ENTREGADO', foto: L.foto, sucursal: lugar, recibio: L.recibio, comentario: L.nota,
+                  lat: g.lat, lng: g.lng, horaCelular: horaTxt() };
+    var etiqueta = lugar + ' · ' + items.length + ' entregado' + (items.length > 1 ? 's' : '');
+    return encolar('cerrarVarios', datos, etiqueta).then(function () {
+      var ids = {}; items.forEach(function (x) { ids[clave(x.id)] = true; });
+      S.datos.lleva = S.datos.lleva.filter(function (x) { return !ids[clave(x.codigo)]; });
+      S.datos.hoy.entregados += items.length; DB.set('inicio', S.datos);
+      quitarCargando(); sonido('entregado');
+      var foto = L.foto, lista = marc.map(function (x) { return x.codigo + (x.contenido ? ' · ' + x.contenido : ''); });
+      S.lote = null;
+      vistaWA({ titulo: 'Dejaste ' + items.length + ' en ' + lugar, sub: 'Ya salieron de "Lo que llevo"', foto: foto, id: lugar, volver: 'vistaLleva()',
+                msg: msgEntrega({ id: lugar, detalle: '\n• ' + lista.join('\n• '), donde: lugar, recibio: L.recibio, nota: L.nota }) });
+      subirCola();
+    });
+  }).catch(function (e) { quitarCargando(); falla(e); });
 }
 
 /* ---------- lector de códigos (motor del celular o zxing-cpp) ---------- */
@@ -1331,6 +1509,7 @@ function ponerFoto(f) {
   if (!S.cierre && S.vista === 'dejar' && S.dejar) { S.dejar.foto = f; beep(); return vistaDejar(); }
   if (!S.cierre && S.vista === 'vehiculo' && S.vehTab) { S.vehTab.foto = f; beep(); return vistaVehiculo(S.vehPrimera); }
   if (!S.cierre && S.vista === 'parada' && S.parada) { S.parada.foto = f; beep(); return vistaParada(S.parada.k); }
+  if (!S.cierre && S.vista === 'lote' && S.lote) { S.lote.foto = f; beep(); return vistaEntregaLote(); }
   if (!S.cierre) return; S.cierre.foto = f; beep(); pintarCierre();
 }
 function fotoDeArchivo() {

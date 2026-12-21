@@ -15,7 +15,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="format-detection" content="telephone=no">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap">
+<!-- 2.15.0: la tipografía de Google ya NO detiene el arranque. Antes la pantalla esperaba a que llegara de internet;
+     con señal mala se quedaba en la pantalla azul del logo. Ahora la app abre con la letra del celular y cambia sola cuando llega. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="estilos.css">
 </head>
 <body>
@@ -28,6 +30,23 @@
   </div>
   <!-- Plan B de la cámara (si la de la app no abre) y lectura de código desde una foto -->
   <input type="file" id="inputCamara" accept="image/*" hidden>
+  <!-- 2.15.0 · Vigilante del arranque: si en 15 s la app sigue en "Abriendo…" (por ejemplo, una copia vieja
+       guardada en el celular), ofrece Reintentar y Reparar en vez de dejar el círculo girando para siempre. -->
+  <script>
+    setTimeout(function () {
+      var a = document.querySelector('.arranque'); if (!a) return;
+      a.innerHTML = '<img src="../iconos/icono-192.png" alt=""><b style="font-size:18px">La app no terminó de abrir</b>' +
+        '<span>Revisa tu señal y toca Reintentar. Si sigue igual, toca Reparar: vuelve a bajar la app sin cerrar tu sesión ni borrar lo que tengas por subir.</span>' +
+        '<button class="btn" onclick="location.reload()">Reintentar</button>' +
+        '<button class="btn linea" id="btnReparar">Reparar la app</button>';
+      document.getElementById('btnReparar').onclick = function () {
+        var t = [];
+        if ('serviceWorker' in navigator) t.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }).catch(function () {}));
+        if (window.caches) t.push(caches.keys().then(function (ns) { return Promise.all(ns.filter(function (n) { return n.indexOf('gestores2-') === 0; }).map(function (n) { return caches.delete(n); })); }).catch(function () {}));
+        Promise.all(t).then(function () { location.reload(); });
+      };
+    }, 15000);
+  </script>
   <script src="../lib/barcode-detector.js" defer></script>
   <script src="config.js"></script>
   <script src="app.js" defer></script>

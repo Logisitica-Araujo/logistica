@@ -459,3 +459,13 @@ body.adm{--azul:#111A2E;--azul-osc:#0A1020;--azul-suave:#E6E9F0;--azul-claro:#AE
 .sos-btn{width:100%;margin-top:8px;background:#FDE7E5;border:2px solid var(--rojo);border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center;text-align:left;font:inherit;color:#7A1A12}
 .sos-btn .ic{font-size:22px}.sos-btn b{display:block;font-size:14.5px}.sos-btn small{font-size:12.5px}
 .pedido-lleva{background:var(--azul-suave);border-radius:12px;padding:8px 10px;margin:6px 0}
+
+/* ===== 2.15.0 ===== */
+/* Escáner con 3 modos: Recolectar · Entregar · Dejar varios */
+.modo.modo3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.modo.modo3 button{font-size:13px;padding:0 2px}
+.leidos .titulo{gap:8px;flex-wrap:wrap}
+/* Pantalla "La app no terminó de abrir" (vigilante del arranque) */
+.arranque span{max-width:320px;text-align:center;padding:0 22px;line-height:1.4}
+.arranque .btn{width:min(320px,86vw)}
+.arranque .btn.linea{background:transparent;color:#fff;border-color:rgba(255,255,255,.6)}
