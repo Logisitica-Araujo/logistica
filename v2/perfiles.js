@@ -12,12 +12,18 @@
 
 function perfil() { return (S.datos && S.datos.perfil) || { area: 'GESTORIA', admin: false }; }
 function esFac() { return perfil().area === 'FACTURACION'; }
+/* 2.16.1 · PALETAS con los colores de BOTICAN (olivo y naranja) y FADERMEX (turquesa y morado).
+   Para cambiar el color de un perfil basta con cambiar una palabra aquí: olivo, turquesa o morado. */
+var PALETAS = { olivo: '#4A4A22', turquesa: '#0B7F7A', morado: '#5B2A86' };
+var PALETA = { gestoria: 'turquesa', fac: 'olivo' };   // elegido el 23-dic: Logística turquesa (Escanear azul), Facturación olivo
 function aplicarTema() {
   var b = document.body; if (!b) return;
   b.classList.toggle('fac', !!S.token && esFac() && !S.enAdmin);
   b.classList.toggle('adm', !!S.token && !!S.enAdmin);
+  var pal = S.enAdmin ? '' : (S.token && esFac() ? PALETA.fac : PALETA.gestoria);
+  Object.keys(PALETAS).forEach(function (k) { b.classList.toggle('pal-' + k, k === pal); });
   var m = document.querySelector('meta[name="theme-color"]');
-  if (m) m.setAttribute('content', S.enAdmin ? '#111A2E' : esFac() ? '#1E5E3A' : '#0B3D91');
+  if (m) m.setAttribute('content', S.enAdmin ? '#111A2E' : PALETAS[pal] || PALETAS.olivo);
 }
 var ICP = {
   escudo: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>',
@@ -83,7 +89,8 @@ function vistaRuta() {
     '<div class="cab-nombre"><small>' + saludo() + ' · Traslados</small><b>' + esc(d.gestor.nombre) + '</b></div>' +
     btnRefrescar() +
     (perfil().admin ? '<button class="btn-ic" onclick="entrarAdmin()" aria-label="Administración">' + ICP.escudo + '</button>' : '') +
-    '<button class="btn-ic" onclick="vistaAvisos()" aria-label="Avisos">' + IC.campana + (avisosSinLeer().length ? '<span class="cuenta-av">' + avisosSinLeer().length + '</span>' : aviso ? '<span class="punto"></span>' : '') + '</button></div>' +
+    '<button class="btn-ic" onclick="vistaAvisos()" aria-label="Avisos">' + IC.campana + (avisosSinLeer().length ? '<span class="cuenta-av">' + avisosSinLeer().length + '</span>' : aviso ? '<span class="punto"></span>' : '') + '</button>' +
+    '<button class="btn-ic" onclick="cerrarSesion()" aria-label="Cerrar sesión">' + IC.salir + '</button></div>' +   // 2.16.1
     '<div class="chips"><button class="chip' + (modoRevisar() ? ' revisando' : '') + '" onclick="vistaVehiculo(false)">' + (modoRevisar() ? 'Solo revisando · salir a ruta' : esc(d.vehiculo || 'Sin vehículo') + ' · cambiar') + '</button>' +
     '<span class="chip" id="estado" onclick="verCola()"><i class="' + (x.amb ? 'amb' : '') + '"></i>' + esc(x.t) + '</span></div></div>' +
     '<div class="cuerpo con-nav">';

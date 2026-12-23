@@ -1,5 +1,11 @@
 # Registro de cambios · App Gestores 2
 
+## App 2.16.1 · 23-dic-2026 · Colores BOTICAN/FADERMEX, cerrar sesión, sesión que no se pierde
+- **Colores** (adiós azul marino): Logística turquesa con Escanear azul claro; Facturación olivo con Escanear naranja. Se cambian con una palabra en `perfiles.js` (`PALETA`): olivo, turquesa o morado.
+- **Cerrar sesión**: botón arriba a la derecha del inicio (Logística y Facturación), con confirmación; no deja cerrar si hay algo por subir.
+- **La sesión no se pierde**: el pase (token) se guarda también en IndexedDB y se recupera si se borra de localStorage; se pide al celular almacenamiento persistente; la captura a medias se guarda 3 días (antes 12 h). El servidor no caduca sesiones por tiempo (`02_SESION`).
+- Solo celular: no hay nada que pegar en el servidor.
+
 ## App 2.16.0 + servidor 0.6.2 · 23-dic-2026 · Más rápida, diseño nuevo, "Solo voy a revisar", sonidos nuevos
 - **Rapidez (celular):** al entregar ya no espera al GPS (se pide al abrir la pantalla; máximo 2 s); el borrador se guarda 0.7 s después de la última letra (antes en cada letra, con foto y firma); la firma se convierte en imagen solo si cambió; la foto se muestra con un enlace interno (blob); la revisión de cada 45 s no redibuja si nada cambió ni mientras tocas; botones que responden al toque.
 - **Servidor 0.6.2 (`06_GESTOR` `_syncRapido`):** si la llamada rápida a OPERACIONES falla (403 desde la app), no se reintenta en 10 min salvo con ↻ Refrescar. El robot sigue cada minuto.

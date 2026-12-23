@@ -479,7 +479,7 @@ body.adm{--azul:#111A2E;--azul-osc:#0A1020;--azul-suave:#E6E9F0;--azul-claro:#AE
 :root{
   --fondo:#EEF2F7; --azul-vivo:#1452C4;
   --sombra-1:0 1px 2px rgba(14,23,38,.06),0 3px 10px rgba(14,23,38,.06);
-  --sombra-2:0 8px 22px rgba(11,61,145,.22);
+  --sombra-2:0 8px 22px rgba(var(--tinte),.22);
   --radio:20px;
 }
 body{background:var(--fondo)}
@@ -494,7 +494,7 @@ button:active,.b:active,.btn:active,.chip:active,a.b:active,.opcion:active,.veh:
 button:disabled:active{transform:none;filter:none}
 
 /* Encabezado */
-.cab{background:linear-gradient(160deg,var(--azul-vivo) 0%,var(--azul) 55%,var(--azul-osc) 100%);border-radius:0 0 28px 28px;padding-bottom:22px;box-shadow:0 6px 18px rgba(7,42,102,.18)}
+.cab{background:linear-gradient(160deg,var(--azul-vivo) 0%,var(--azul) 55%,var(--azul-osc) 100%);border-radius:0 0 28px 28px;padding-bottom:22px;box-shadow:0 6px 18px rgba(var(--tinte),.2)}
 .cab.con-tarjeta{padding-bottom:64px}
 .cab-nombre b{font-size:20px;font-weight:800;letter-spacing:-.2px}
 .btn-ic{background:rgba(255,255,255,.16);border-radius:14px}
@@ -508,10 +508,10 @@ button:disabled:active{transform:none;filter:none}
 .card.nuevo{border:2px solid var(--naranja)} .card.resalta{border:2px solid var(--azul)}
 .veh.sel,.opcion.sel{border-color:var(--azul)}
 .bloque.peligro{border-color:#F3D0CB}
-.tarjeta-aviso{border-radius:20px;box-shadow:0 10px 28px rgba(11,61,145,.18)}
+.tarjeta-aviso{border-radius:20px;box-shadow:0 10px 28px rgba(var(--tinte),.18)}
 
 /* Inicio */
-.grande:not(.linea){background:linear-gradient(135deg,var(--azul-vivo) 0%,var(--azul) 70%);box-shadow:var(--sombra-2);border-radius:24px}
+.grande:not(.linea){background:linear-gradient(135deg,var(--esc1) 0%,var(--esc2) 70%);box-shadow:var(--sombra-2);border-radius:24px}
 .grande .ic{background:rgba(255,255,255,.2);border-radius:18px}
 .grande b{letter-spacing:-.2px}
 .mosaico{padding:16px 16px 18px;gap:12px}
@@ -523,14 +523,14 @@ button:disabled:active{transform:none;filter:none}
 /* Botones */
 .b{height:46px;border-radius:14px}
 .btn{height:58px;border-radius:18px;letter-spacing:-.1px}
-.btn:not(.linea){box-shadow:0 6px 16px rgba(11,61,145,.22)}
+.btn:not(.linea){box-shadow:0 6px 16px rgba(var(--tinte),.22)}
 .btn.verde:not(.linea){box-shadow:0 6px 16px rgba(30,126,69,.25)}
 .btn.linea{border-radius:16px}
 .pie{border-top:0;box-shadow:0 -6px 18px rgba(14,23,38,.07);border-radius:22px 22px 0 0}
 
 /* Campos */
 .campo{border-radius:14px}
-.campo:focus{border-color:var(--azul);box-shadow:0 0 0 3px rgba(20,82,196,.15);outline:none}
+.campo:focus{border-color:var(--azul);box-shadow:0 0 0 3px rgba(var(--tinte),.15);outline:none}
 .busca{border-radius:16px;background:#fff;box-shadow:var(--sombra-1)}
 
 /* Barra de abajo: flotante, con la sección actual resaltada */
@@ -584,3 +584,16 @@ button:disabled:active{transform:none;filter:none}
 .arranque .spinner{border-color:#E5DCCF;border-top-color:#ED8C45}
 .arranque .btn{background:#3F3E20}
 .arranque .btn.linea{background:transparent;color:#3F3E20;border-color:#3F3E20}
+
+/* =====================================================================
+   2.16.1 · PALETAS (colores de BOTICAN y FADERMEX, ya no azul marino)
+   Cada perfil usa una (perfiles.js → PALETA). Las variables se siguen llamando
+   "--azul…" por compatibilidad, pero ya no son azules.
+   ===================================================================== */
+:root,body.pal-olivo{--azul:#4A4A22;--azul-osc:#2E2D14;--azul-vivo:#6E6C35;--azul-suave:#EFEEDD;--azul-claro:#E2DFC2;--tinte:63,62,32;--esc1:#E07B32;--esc2:#B85A1C;--naranja:#ED8C45}
+body.pal-turquesa{--azul:#0B7F7A;--azul-osc:#075C58;--azul-vivo:#16ADA6;--azul-suave:#E0F4F3;--azul-claro:#C4ECE9;--tinte:11,127,122;--esc1:#7DD3FC;--esc2:#38A8E8}
+body.pal-morado{--azul:#5B2A86;--azul-osc:#3E1C5C;--azul-vivo:#7E44B8;--azul-suave:#EFE6F8;--azul-claro:#DCCBEF;--tinte:91,42,134;--esc1:#7E44B8;--esc2:#5B2A86}
+body.adm{--tinte:17,26,46;--esc1:#2A3550;--esc2:#111A2E;--azul-vivo:#2A3550}
+.chip i{background:#7CE3A0}
+.grande:not(.linea) small{color:rgba(255,255,255,.9)}
+body.pal-turquesa .grande:not(.linea) b,body.pal-turquesa .grande:not(.linea) small{text-shadow:0 1px 2px rgba(7,60,90,.45)}

@@ -10,7 +10,7 @@
  *     cada paso (borrador).
  *   • Cada error trae el código de ERRORES_Y_SOLUCIONES.md.
  ***********************************************************************/
-var VERSION_APP = '2.16.0';
+var VERSION_APP = '2.16.1';
 var API = window.APPG_API || '';
 var ESPERA_MS = 30000;
 var CADA_SEG = 45;          // cada cuánto revisa si hay tareas nuevas (con la app abierta)
@@ -93,6 +93,7 @@ var IC = {
   caja: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3l4 4-4 4"/><path d="M3 7h18"/><path d="M7 21l-4-4 4-4"/><path d="M21 17H3"/></svg>',
   palomita: '<svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
   mapa: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>',
+  salir: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>',
   cam: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>'
 };
 
@@ -273,13 +274,29 @@ function arrancar() {
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { subirCola(); actualizar(); } });
   setInterval(function () { subirCola(); actualizar(); }, CADA_SEG * 1000);
   setInterval(pintarEstado, 15000);
-  if (!S.token) return vistaLogin();
+  /* 2.16.1 · LA SESIÓN NO SE CIERRA SOLA. El "pase" (token) se guarda en dos lugares del celular
+     (localStorage y el almacén IndexedDB). Si uno se borró, se recupera del otro sin pedir usuario ni contraseña. */
+  if (!S.token) {
+    return DB.get('token').then(function (t) {
+      if (t) { S.token = t; guardar('token', t); arrancarConSesion(); } else vistaLogin();
+    });
+  }
+  arrancarConSesion();
+}
+function arrancarConSesion() {
+  DB.set('token', S.token);
+  almacenFijo();
   DB.get('inicio').then(function (d) {
     if (d) { S.datos = d; S.vistos = d._vistos || null; aplicarTema(); decidirPrimeraVista(); }
     else { cargando('Cargando tu día…'); avisoLento(); }
     actualizar(true);
   });
   setTimeout(ofrecerBorrador, 800);
+}
+/* 2.16.1 · Pide al celular que NO borre los datos de la app para hacer espacio ("almacenamiento persistente").
+   Sin esto, Android o el navegador pueden limpiar lo guardado de una página que no se usa en unas horas o días. */
+function almacenFijo() {
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(function (ya) { if (!ya) navigator.storage.persist(); }).catch(function () {}); } catch (e) {}
 }
 
 /* 2.15.0: si cargar tarda, se dice qué pasa (en vez de un círculo que gira sin explicación). */
@@ -444,7 +461,7 @@ function entrar(ev) {
   var u = $('inUsuario').value.trim(), c = $('inClave').value;
   cargando('Entrando…');
   srv('login', { usuario: u, clave: c, dispositivo: navigator.userAgent.slice(0, 160) }).then(function (d) {
-    S.token = d.token; guardar('token', d.token); guardar('nombre', d.nombre);
+    S.token = d.token; guardar('token', d.token); DB.set('token', d.token); almacenFijo(); guardar('nombre', d.nombre);
     guardar('debeCambiar', d.debeCambiar ? '1' : '0');
     S.actualizando = false;   // 2.15.0: si había una consulta vieja colgada, no deja la pantalla en "Entrando…"
     avisoLento();
@@ -471,17 +488,17 @@ function cambiarClave(ev) {
   if ($('inNueva').value !== $('inNueva2').value) return toast('Las dos contraseñas nuevas no son iguales.', 'err');
   cargando('Guardando…');
   srv('cambiarClave', { actual: $('inActual').value, nueva: $('inNueva').value }).then(function (d) {
-    quitarCargando(); S.token = d.token; guardar('token', d.token); guardar('debeCambiar', '0');
+    quitarCargando(); S.token = d.token; guardar('token', d.token); DB.set('token', d.token); guardar('debeCambiar', '0');
     toast('Contraseña guardada', 'ok'); S.vista = ''; decidirPrimeraVista();
   }).catch(function (e) { quitarCargando(); falla(e); });
 }
 function salir(motivo) {
-  S.token = null; borrar('token'); borrar('dia'); DB.del('inicio'); S.datos = null; S.vistos = null; S.enAdmin = false; aplicarTema();
+  S.token = null; borrar('token'); DB.del('token'); borrar('dia'); DB.del('inicio'); S.datos = null; S.vistos = null; S.enAdmin = false; aplicarTema();
   vistaLogin(motivo || '');
 }
 function cerrarSesion() {
   if (S.cola.length) return toast('Tienes ' + S.cola.length + ' cosas por subir. Espera a tener señal antes de cerrar sesión.', 'err');
-  modal('<h2>¿Cerrar sesión?</h2><p>No hace falta para salir de la app. Solo si vas a prestar el celular.</p>' +
+  modal('<h2>¿Cerrar sesión?</h2><p>Vas a salir de tu cuenta en este celular. Para volver a entrar necesitas tu usuario y contraseña. Para solo salir de la app no hace falta.</p>' +
     '<button class="btn rojo" onclick="cerrarModal();salir()">Cerrar sesión</button><button class="btn linea" onclick="cerrarModal()">Cancelar</button>');
 }
 
@@ -874,7 +891,8 @@ function vistaInicio() {
     '<div class="cab-nombre"><small>' + saludo() + ' · Gestoría</small><b>' + esc(d.gestor.nombre) + '</b></div>' +
     btnRefrescar() +
     (perfil().admin ? '<button class="btn-ic" onclick="entrarAdmin()" aria-label="Administración">' + ICP.escudo + '</button>' : '') +
-    '<button class="btn-ic" onclick="vistaAvisos()" aria-label="Avisos">' + IC.campana + (avisosSinLeer().length ? '<span class="cuenta-av">' + avisosSinLeer().length + '</span>' : aviso ? '<span class="punto"></span>' : '') + '</button></div>' +
+    '<button class="btn-ic" onclick="vistaAvisos()" aria-label="Avisos">' + IC.campana + (avisosSinLeer().length ? '<span class="cuenta-av">' + avisosSinLeer().length + '</span>' : aviso ? '<span class="punto"></span>' : '') + '</button>' +
+    '<button class="btn-ic" onclick="cerrarSesion()" aria-label="Cerrar sesión">' + IC.salir + '</button></div>' +   // 2.16.1
     '<div class="chips"><button class="chip' + (modoRevisar() ? ' revisando' : '') + '" onclick="vistaVehiculo(false)">' + (modoRevisar() ? 'Solo revisando · salir a ruta' : esc(d.vehiculo || 'Sin vehículo') + ' · cambiar') + '</button>' +
     '<span class="chip" id="estado" onclick="verCola()"><i class="' + (x.amb ? 'amb' : '') + '"></i>' + esc(x.t) + '</span></div></div>';
   if (aviso) html += '<div class="tarjeta-aviso"><span class="ic">' + IC.campana + '</span><span class="tx"><small>Nueva tarea · ' + haceTxt(aviso.hora) + '</small><b>' + esc(aviso.texto) + '</b></span><button class="b" onclick="S.aviso=null;vistaPedidos()">Ver</button></div>';
@@ -1178,7 +1196,7 @@ function guardarBorrador(ya) {
 function ofrecerBorrador() {
   if (!S.token) return;
   DB.get('borrador').then(function (b) {
-    if (!b || !b.c || Date.now() - b.t > 12 * 3600000) return;
+    if (!b || !b.c || Date.now() - b.t > 72 * 3600000) return;   // 2.16.1: la captura a medias se guarda 3 días (antes 12 h)
     if (S.vista === 'cierre') return;
     var c = b.c, hecho = [c.foto ? 'foto' : '', c.firma ? 'firma' : '', c.recibio ? 'recibió: ' + c.recibio : '', c.motivo].filter(String);
     modal('<h2>Tienes una captura a medias</h2><p><b class="mono">' + esc(c.id) + '</b> · ' + esc(c.cliente) + '</p>' +
