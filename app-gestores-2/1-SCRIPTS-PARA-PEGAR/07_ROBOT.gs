@@ -122,6 +122,14 @@ function _robotCierres(ruta) {
       if (String(c.Clase) === 'SOS') {   // "Entrega a domicilio" SOS: primero se asigna a su nombre en Operaciones
         sos = _sosPreparar(c, filaPorId, gestorPorId);
         if (sos.esperar) { t.sh.getRange(c._fila, t.col('UltimoError')).setValue(sos.mensaje); return; }
+        // 0.6.1 · Copia "-OPS" de un pedido que el cliente recoge en sucursal y que nunca se capturó en Operaciones:
+        // ya quedó registrada en BOTICAN, así que se deja como LOCAL con la nota (no es un error) y se deja de buscar.
+        if (sos.noAplica) {
+          t.sh.getRange(c._fila, t.col('Estado')).setValue('LOCAL');
+          t.sh.getRange(c._fila, t.col('UltimoError')).setValue(sos.mensaje);
+          _log(String(c.Gestor), 'CIERRE_SIN_OPERACIONES', c.IdCierre + ' · ' + c.ID + ' · ' + sos.mensaje);
+          return;
+        }
         if (!sos.ok) res = sos;
         else if (sos.fila && Number(c.Fila) !== Number(sos.fila)) t.sh.getRange(c._fila, t.col('Fila')).setValue(sos.fila);
       }
@@ -250,11 +258,16 @@ function _robotLimpieza() {
       t.sh.getRange(r._fila, t.col('Actualizado')).setValue(_ahora());
       n++;
     }
-    if (fuente && fuente !== String(r.EstadoFuente)) t.sh.getRange(r._fila, t.col('EstadoFuente')).setValue(fuente);
+    // 0.6.0 · ARREGLO: antes esta línea borraba la marca " · ALERTA" en cada vuelta y la alerta DIS-02
+    // se volvía a anotar cada 2 vueltas (23,634 renglones repetidos en APP_Problemas desde el 16-nov).
+    // Ahora la marca se conserva: el estatus se compara SIN la marca y, si cambia, se vuelve a escribir CON ella.
+    var yaAlerto = String(r.EstadoFuente).indexOf('ALERTA') >= 0;
+    var fuenteSinMarca = String(r.EstadoFuente || '').replace(/ · ALERTA$/, '');
+    if (fuente && fuente !== fuenteSinMarca) t.sh.getRange(r._fila, t.col('EstadoFuente')).setValue(fuente + (yaAlerto ? ' · ALERTA' : ''));
     // Lleva días sin moverse: a APP_Problemas, una sola vez.
-    if (!cerrar && Date.now() - _fechaMs(r.FechaHora) > dias * 86400000 && String(r.EstadoFuente).indexOf('ALERTA') < 0) {
+    if (!cerrar && !yaAlerto && Date.now() - _fechaMs(r.FechaHora) > dias * 86400000) {
       _problema('DIS-02', String(r.Gestor), r.Tipo + ' ' + r.Codigo + ' lleva más de ' + dias + ' días sin entregarse (' + (fuente || r.Tipo) + ').');
-      t.sh.getRange(r._fila, t.col('EstadoFuente')).setValue((fuente || '') + ' · ALERTA');
+      t.sh.getRange(r._fila, t.col('EstadoFuente')).setValue((fuente || fuenteSinMarca || '') + ' · ALERTA');
     }
   });
   return n;
@@ -289,9 +302,18 @@ function _robotLlevaInfo() {
 function _sosPreparar(c, filaPorId, gestorPorId) {
   var u = _usuarioPorNumero(c.NumeroGestor) || {}, mio = _nombreEnOps(c.NumeroGestor), k = _norm(c.ID);
   if (gestorPorId[k] && _esMiNombreOps(gestorPorId[k], u)) return { ok: true, fila: filaPorId[k], gestor: String(gestorPorId[k]) };
-  var b = _ops('buscarPedidos', { ids: [String(c.ID)] });
+  // 0.6.1 · La copia "-OPS" de "Lo dejé en sucursal" se busca máximo 3 días. Si en ese tiempo no la capturan en
+  // Operaciones, es un pedido que solo vive en BOTICAN (ahí ya quedó entregado con su foto).
+  var copiaSucursal = /-OPS$/.test(String(c.IdCierre)), vieja = Date.now() - _fechaMs(c.FechaHora) > 3 * 86400000;
+  var noAplica = { noAplica: true, mensaje: 'No está en Operaciones: el cliente lo recoge en sucursal y nunca se capturó ahí. Ya quedó entregado en BOTICAN con su foto; no se manda a Operaciones.' };
+  var b;
+  // 0.6.1 · Buscar es solo leer: si OPERACIONES tarda demasiado, se vuelve a buscar en la siguiente vuelta y NO cuenta como intento.
+  try { b = _ops('buscarPedidos', { ids: [String(c.ID)] }); }
+  catch (e) { return copiaSucursal && vieja ? noAplica : { esperar: true, mensaje: 'OPERACIONES no contestó a tiempo al buscar ' + c.ID + '; se vuelve a buscar en la siguiente vuelta (no cuenta como intento).' }; }
+  if (!b.ok && copiaSucursal && vieja) return noAplica;
   if (!b.ok) return { ok: false, codigo: b.codigo || 'API-07', mensaje: /desconocida/i.test(String(b.mensaje)) ? 'OPERACIONES todavía no tiene la entrega SOS: pega su 04_Backend_App nuevo y haz su versión nueva.' : (b.mensaje || b.error), reintentar: true };
   var p = (b.pedidos || {})[_clavePed(c.ID)];
+  if (!p && copiaSucursal && vieja) return noAplica;
   if (!p) {
     var cache = CacheService.getScriptCache(), ck = 'sos_' + _clavePed(c.ID);
     if (!cache.get(ck)) { cache.put(ck, '1', 6 * 3600); _problema('SOS-02', String(c.Gestor), 'Captura ' + c.ID + ' en Operaciones: ' + c.Gestor + (/sucursal/i.test(String(c.Comentario)) ? ' lo dejó en sucursal' : ' lo entregó a domicilio (SOS)') + ' y todavía no existe. En cuanto lo captures, el robot lo pone a su nombre y lo marca entregado. Cliente: ' + (c.Cliente || '—') + ' · ' + (c.Direccion || '')); }

@@ -469,3 +469,118 @@ body.adm{--azul:#111A2E;--azul-osc:#0A1020;--azul-suave:#E6E9F0;--azul-claro:#AE
 .arranque span{max-width:320px;text-align:center;padding:0 22px;line-height:1.4}
 .arranque .btn{width:min(320px,86vw)}
 .arranque .btn.linea{background:transparent;color:#fff;border-color:rgba(255,255,255,.6)}
+
+/* =====================================================================
+   2.16.0 · DISEÑO NUEVO ("para la calle")
+   Va AL FINAL a propósito: solo cambia cómo se ve (colores, sombras, esquinas,
+   respuesta al toque). No cambia ningún botón ni función. Para regresar al
+   diseño anterior basta con borrar este bloque.
+   ===================================================================== */
+:root{
+  --fondo:#EEF2F7; --azul-vivo:#1452C4;
+  --sombra-1:0 1px 2px rgba(14,23,38,.06),0 3px 10px rgba(14,23,38,.06);
+  --sombra-2:0 8px 22px rgba(11,61,145,.22);
+  --radio:20px;
+}
+body{background:var(--fondo)}
+#app{background:var(--fondo)}
+
+/* Respuesta inmediata al toque: el botón se "hunde" en cuanto lo tocas,
+   aunque la pantalla siguiente tarde un instante. touch-action quita la
+   espera del doble toque (zoom) en algunos Android. */
+button,.b,.btn,.chip,a.b,.opcion,.veh,.mosaico,.grande{touch-action:manipulation;transition:transform .08s ease,filter .08s ease,box-shadow .12s ease}
+button:active,.b:active,.btn:active,.chip:active,a.b:active,.opcion:active,.veh:active{transform:scale(.97);filter:brightness(.94)}
+.mosaico:active,.grande:active{transform:scale(.985)}
+button:disabled:active{transform:none;filter:none}
+
+/* Encabezado */
+.cab{background:linear-gradient(160deg,var(--azul-vivo) 0%,var(--azul) 55%,var(--azul-osc) 100%);border-radius:0 0 28px 28px;padding-bottom:22px;box-shadow:0 6px 18px rgba(7,42,102,.18)}
+.cab.con-tarjeta{padding-bottom:64px}
+.cab-nombre b{font-size:20px;font-weight:800;letter-spacing:-.2px}
+.btn-ic{background:rgba(255,255,255,.16);border-radius:14px}
+.chip{background:rgba(255,255,255,.16);padding:7px 13px}
+.barra{border-bottom:0;box-shadow:0 1px 0 var(--borde),0 4px 14px rgba(14,23,38,.05)}
+.volver{background:#EEF2F8;border-radius:14px}
+
+/* Tarjetas: sin raya gris, con sombra suave y esquinas más redondas */
+.mosaico,.card,.bloque,.hoy,.veh,.opcion,.leido{border-color:transparent;box-shadow:var(--sombra-1)}
+.mosaico,.card,.bloque,.hoy{border-radius:var(--radio)}
+.card.nuevo{border:2px solid var(--naranja)} .card.resalta{border:2px solid var(--azul)}
+.veh.sel,.opcion.sel{border-color:var(--azul)}
+.bloque.peligro{border-color:#F3D0CB}
+.tarjeta-aviso{border-radius:20px;box-shadow:0 10px 28px rgba(11,61,145,.18)}
+
+/* Inicio */
+.grande:not(.linea){background:linear-gradient(135deg,var(--azul-vivo) 0%,var(--azul) 70%);box-shadow:var(--sombra-2);border-radius:24px}
+.grande .ic{background:rgba(255,255,255,.2);border-radius:18px}
+.grande b{letter-spacing:-.2px}
+.mosaico{padding:16px 16px 18px;gap:12px}
+.mosaico .fila>span:first-child{width:42px;height:42px;border-radius:14px;background:#EEF2F8;display:flex;align-items:center;justify-content:center}
+.mosaico .num{font-size:32px;letter-spacing:-.5px}
+.hoy b{font-size:24px}
+.etiqueta{color:#6B7689;margin-top:4px}
+
+/* Botones */
+.b{height:46px;border-radius:14px}
+.btn{height:58px;border-radius:18px;letter-spacing:-.1px}
+.btn:not(.linea){box-shadow:0 6px 16px rgba(11,61,145,.22)}
+.btn.verde:not(.linea){box-shadow:0 6px 16px rgba(30,126,69,.25)}
+.btn.linea{border-radius:16px}
+.pie{border-top:0;box-shadow:0 -6px 18px rgba(14,23,38,.07);border-radius:22px 22px 0 0}
+
+/* Campos */
+.campo{border-radius:14px}
+.campo:focus{border-color:var(--azul);box-shadow:0 0 0 3px rgba(20,82,196,.15);outline:none}
+.busca{border-radius:16px;background:#fff;box-shadow:var(--sombra-1)}
+
+/* Barra de abajo: flotante, con la sección actual resaltada */
+.nav{left:12px;right:12px;bottom:calc(10px + var(--safe-b));padding:6px;border:0;border-radius:24px;box-shadow:0 10px 30px rgba(14,23,38,.18);max-width:536px}
+.nav button{border-radius:18px;padding:8px 0}
+.nav button.act{background:var(--azul-suave);color:var(--azul)}
+.cuerpo.con-nav{padding-bottom:calc(112px + var(--safe-b))}
+
+/* Avisos, hojas y "Un momento…" */
+.toast{border-radius:16px;animation:subeToast .18s ease-out}
+@keyframes subeToast{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}
+.hoja{border-radius:28px 28px 0 0}
+.hoja::before{content:'';display:block;width:42px;height:5px;border-radius:3px;background:#D5DBE5;margin:-8px auto 4px}
+/* La capa "Un momento…" aparece solo si tarda más de 0.25 s (si es rápido ya no parpadea). Mientras tanto
+   igual evita el doble toque. */
+.cargando{animation:apareceCarga .15s ease .25s both}
+@keyframes apareceCarga{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.toast,.cargando{animation:none}button:active,.b:active,.btn:active{transform:none}}
+/* 2.16.0 · "Solo revisar" */
+.chip.revisando{background:#FFE7D3;color:#7A3E0E}
+.veh.revisar .ic{background:#FFF1E6;color:#C4621C}
+.aviso.revisar{background:#FFF1E6;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.aviso.revisar .b{height:38px;margin-left:auto;border-color:#E9B48A;color:#7A3E0E;font-weight:700}
+
+/* 2.16.0 · TRANSICIONES
+   "pasa"    = otra pantalla hacia adelante: la página gira un poco desde el borde izquierdo y entra, como al voltear una hoja.
+   "regresa" = con Volver: entra desde la izquierda.
+   La barra de abajo (.nav) no se mueve. Solo se animan movimiento y transparencia (lo más ligero). */
+#app.pasa>:not(.nav){animation:hojaEntra .22s cubic-bezier(.2,.7,.2,1) both;transform-origin:0 50%}
+#app.regresa>:not(.nav){animation:hojaRegresa .2s cubic-bezier(.2,.7,.2,1) both;transform-origin:100% 50%}
+@keyframes hojaEntra{from{opacity:.2;transform:perspective(1200px) translateX(28px) rotateY(-9deg)}to{opacity:1;transform:none}}
+@keyframes hojaRegresa{from{opacity:.2;transform:perspective(1200px) translateX(-28px) rotateY(9deg)}to{opacity:1;transform:none}}
+/* Al elegir una opción, el circulito "se llena" con un pequeño salto */
+.opcion.sel .radio,.veh.sel .radio{animation:salto .22s ease-out}
+@keyframes salto{0%{transform:scale(.6)}70%{transform:scale(1.15)}100%{transform:scale(1)}}
+/* Al CERRAR un pedido: el verde baja, la palomita aparece con un salto y se dibuja */
+.listo .verde-top{animation:verdeBaja .35s cubic-bezier(.2,.8,.2,1) both}
+.listo .palomita{animation:palomitaSalta .45s .12s cubic-bezier(.3,1.6,.5,1) both}
+.listo .palomita path{stroke-dasharray:28;stroke-dashoffset:28;animation:trazo .35s .38s ease-out forwards}
+.listo .verde-top b,.listo .verde-top>span:not(.palomita){animation:apareceCarga .3s .3s both}
+.listo .cuerpo,.listo .pie{animation:subeToast .3s .35s both}
+@keyframes verdeBaja{from{transform:translateY(-40%);opacity:.4}to{transform:none;opacity:1}}
+@keyframes palomitaSalta{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes trazo{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion:reduce){#app.pasa>*,#app.regresa>*,.listo *,.opcion.sel .radio,.veh.sel .radio{animation:none!important}.listo .palomita path{stroke-dashoffset:0}}
+
+/* 2.16.0 · Pantalla de entrada C · Crema (colores de BOTICAN: crema, naranja y olivo) */
+.arranque{background:#F8F3EC;color:#3F3E20;gap:22px}
+.arranque img.ent-mano{width:170px;height:auto;border-radius:0;background:none}
+.arranque img.ent-marca{width:170px;height:auto;border-radius:0;background:none}
+.arranque .spinner{border-color:#E5DCCF;border-top-color:#ED8C45}
+.arranque .btn{background:#3F3E20}
+.arranque .btn.linea{background:transparent;color:#3F3E20;border-color:#3F3E20}

@@ -79,12 +79,12 @@ function vistaRuta() {
   var x = estadoTexto(), R = armarParadas();
   S.paradas = R;
   var aviso = S.aviso && Date.now() - S.aviso.hora < 30 * 60000 ? S.aviso : null;
-  var html = '<div class="cab"><div class="cab-fila"><img src="../iconos/icono-192.png" alt="">' +
+  var html = '<div class="cab"><div class="cab-fila"><img src="iconos/icono-192.png" alt="">' +
     '<div class="cab-nombre"><small>' + saludo() + ' · Traslados</small><b>' + esc(d.gestor.nombre) + '</b></div>' +
     btnRefrescar() +
     (perfil().admin ? '<button class="btn-ic" onclick="entrarAdmin()" aria-label="Administración">' + ICP.escudo + '</button>' : '') +
     '<button class="btn-ic" onclick="vistaAvisos()" aria-label="Avisos">' + IC.campana + (avisosSinLeer().length ? '<span class="cuenta-av">' + avisosSinLeer().length + '</span>' : aviso ? '<span class="punto"></span>' : '') + '</button></div>' +
-    '<div class="chips"><button class="chip" onclick="vistaVehiculo(false)">' + esc(d.vehiculo || 'Sin vehículo') + ' · cambiar</button>' +
+    '<div class="chips"><button class="chip' + (modoRevisar() ? ' revisando' : '') + '" onclick="vistaVehiculo(false)">' + (modoRevisar() ? 'Solo revisando · salir a ruta' : esc(d.vehiculo || 'Sin vehículo') + ' · cambiar') + '</button>' +
     '<span class="chip" id="estado" onclick="verCola()"><i class="' + (x.amb ? 'amb' : '') + '"></i>' + esc(x.t) + '</span></div></div>' +
     '<div class="cuerpo con-nav">';
   html += bloqueAvisos() + tarjetaBitacora();
@@ -118,6 +118,7 @@ function navFac(act) {
 
 /* ---------- T2 · Llegué a una parada ---------- */
 function vistaParada(k) {
+  gpsPrevio();   // 2.16.0
   pararEscaner();
   var R = armarParadas(); S.paradas = R;
   var p = R.porK[k];
@@ -142,7 +143,7 @@ function vistaParada(k) {
         '<button class="b chico" onclick="event.preventDefault();noEntregueItem(\'' + x.fuente + '\',' + x.i + ')">No</button></label>';
     });
     html += '<div class="bloque"><div class="cab-b"><span class="paso' + (st.foto ? ' ok' : '') + '">1</span><b>Foto de la entrega</b>' + (fotoObl ? '<span class="req">obligatoria</span>' : '<span class="opc">opcional</span>') + '</div>' +
-      (st.foto ? '<div class="previa"><img src="' + st.foto + '" alt="Foto tomada"><button onclick="tomarFoto()">Repetir</button></div>'
+      (st.foto ? '<div class="previa"><img src=\"' + verFoto(st.foto) + '\" alt="Foto tomada"><button onclick="tomarFoto()">Repetir</button></div>'
                : '<button class="zona-foto" onclick="tomarFoto()">' + IC.cam + '<b>Tomar foto</b><small>Una foto para ' + (marc.length === 1 ? 'el marcado' : 'los ' + marc.length) + '</small></button>') +
       '<label class="et" for="inRecParada">¿Quién recibió? <span class="opc">(opcional)</span></label><input class="campo" id="inRecParada" value="' + esc(st.recibio) + '" oninput="S.parada.recibio=this.value" autocomplete="off">' +
       '<label class="et" for="inNotaParada">Nota <span class="opc">(opcional)</span></label><input class="campo" id="inNotaParada" value="' + esc(st.comentario) + '" oninput="S.parada.comentario=this.value" autocomplete="off"></div>';
@@ -171,6 +172,7 @@ function noEntregueItem(fuente, i) {
   else abrirCierre(x.tipo === 'TRASPASO' ? 'TRASPASO' : 'RECOLECCION', i, 'NO_ENTREGADO');
 }
 function abrirCierreFac(fuente, i) {
+  if (!enRuta()) return;   // 2.16.0 · Solo revisar
   var x = fuente === 'pedido' ? S.datos.pedidos[i] : S.datos.lleva[i];
   S.volverParada = S.parada && S.parada.k;
   abrirCierre(fuente === 'pedido' ? 'PEDIDO' : (x.tipo === 'TRASPASO' ? 'TRASPASO' : 'RECOLECCION'), i, 'ENTREGADO');
@@ -247,7 +249,7 @@ function bloqueCierreFac(c, n) {
 }
 function bloqueFoto(c, n, titulo, ayuda, obl) {
   return '<div class="bloque"><div class="cab-b"><span class="paso' + (c.foto ? ' ok' : '') + '">' + n + '</span><b>' + titulo + '</b>' + (obl ? '<span class="req">obligatoria</span>' : '<span class="opc">opcional</span>') + '</div>' +
-    (c.foto ? '<div class="previa"><img src="' + c.foto + '" alt="Foto tomada"><button onclick="tomarFoto()">Repetir</button></div>'
+    (c.foto ? '<div class="previa"><img src=\"' + verFoto(c.foto) + '\" alt="Foto tomada"><button onclick="tomarFoto()">Repetir</button></div>'
             : '<button class="zona-foto" onclick="tomarFoto()">' + IC.cam + '<b>Tomar foto</b><small>' + ayuda + '</small></button>') + '</div>';
 }
 /** Revisa lo propio de Facturación antes de mandar. Devuelve un error o null. */
@@ -729,6 +731,8 @@ function folioLibre() {
   return f;
 }
 function vistaLibre() {
+  if (!enRuta()) return;   // 2.16.0 · Solo revisar
+  gpsPrevio();   // 2.16.0
   pararEscaner();
   if (!S.libre) S.libre = { que: '', detalle: '', dondeTipo: 'IMSS', unidad: '', area: '', sucursal: '', otro: '', foto: null, recibio: '', matricula: '', pidio: '', monto: '', comentario: '' };
   S.vista = 'libre';
@@ -830,7 +834,7 @@ function vistaWA(o) {
   S.vista = 'listo'; S.wa = { msg: o.msg, foto: o.foto, id: o.id }; S.waOpts = o;
   pintar('<div class="listo"><div class="verde-top"><span class="palomita">' + IC.palomita + '</span><b>' + esc(o.titulo) + '</b><span>' + esc(o.sub) + '</span></div>' +
     '<div class="cuerpo"><b>¿Avisar por WhatsApp?</b><p class="nota" style="text-align:left;margin:0">Tú eliges a quién: a quien te lo pidió, al cliente o al grupo.</p>' +
-    '<div class="wa-burbuja"><div>' + (o.foto ? '<img src="' + o.foto + '" alt="">' : '') + '<pre>' + esc(o.msg) + '</pre></div></div>' +
+    '<div class="wa-burbuja"><div>' + (o.foto ? '<img src=\"' + verFoto(o.foto) + '\" alt="">' : '') + '<pre>' + esc(o.msg) + '</pre></div></div>' +
     (o.foto ? '<label class="check"><input type="checkbox" id="waFoto" checked> Incluir la foto</label><button class="b" onclick="tomarFoto()">Cambiar la foto</button>'
             : '<button class="b" onclick="tomarFoto()">' + IC.cam + ' Agregar una foto</button>') + '</div>' +
     '<div class="pie"><button class="btn wa" onclick="mandarWA()">Enviar por WhatsApp</button><button class="btn linea" onclick="' + o.volver + '">Ahora no · volver</button></div></div>');
@@ -891,31 +895,20 @@ function tarjetaRutaBotican(compacta) {
   var b = S.datos && S.datos.botican;
   if (!b) return '';
   if (b.error) return '<div class="aviso warn">' + esc(b.error) + '</div>';
-  var lista = (b.porRecolectar || []).filter(function (p) { return p.enRuta; });
-  var html = '<button class="ruta-bot" onclick="vistaPendientes()">';
+  /* 2.16.0 · La tarjeta muestra SOLO la ruta (horario, paradas, quién la hace y qué hace). Los pendientes por recoger
+     ya no van aquí: siguen en la pestaña "Pendientes" de abajo. Al tocarla se abren las rutas de hoy. */
+  var html = '<button class="ruta-bot" onclick="vistaRutas()">';
   if (b.ruta) {
     var r = b.ruta;
     html += '<span class="rb-fila"><span class="rb-tag">RUTA DEL MOMENTO</span><small>' + (r.enCurso ? 'pasando ahora' + (r.hasta ? ' · hasta ' + esc(r.hasta) : '') : 'sale en ' + r.enMin + ' min') + '</small></span>' +
       '<b class="rb-tit">' + esc(r.nombre ? r.nombre + ' · ' : 'Ruta ') + esc(r.hora) + (r.hasta ? '–' + esc(r.hasta) : '') + '</b>' + recorridoHtml(r) +
-      (r.realiza ? '<small class="rb-extra">Realiza: <b>' + esc(r.realiza) + '</b>' + (r.lleva && !compacta ? ' · ' + esc(r.lleva) : '') + '</small>' : '') +
+      (r.realiza ? '<small class="rb-extra">Realiza: <b>' + esc(r.realiza) + '</b>' + (r.lleva ? ' · ' + esc(r.lleva) : '') + '</small>' : '') +
       (r.nota ? '<small class="rb-nota">' + esc(r.nota) + '</small>' : '') +
       (r.extra ? '<small class="rb-extra">Hoy también: <b>' + esc(r.extra) + '</b></small>' : '');
   } else {
     html += '<span class="rb-fila"><span class="rb-tag gris">SIN RUTA</span></span><b class="rb-tit">' + (b.habilHoy ? 'Ya salieron todas las rutas de hoy' : 'Hoy no hay ruta' + (b.feriadoHoy ? ' · ' + esc(b.feriadoHoy) : ' (día inhábil)')) + '</b>';
   }
-  if (!compacta) {
-    html += '<span class="rb-sub">POR RECOLECTAR · BOTICAN (' + lista.length + ')</span>';
-    lista.slice(0, 3).forEach(function (p) {
-      html += '<span class="rb-ped">' + puntoSem(p.semaforo) + '<b class="mono">' + esc(p.id) + '</b><span>' + SEM[p.semaforo][2] + ': ' + esc(p.vence) + '</span></span>';
-    });
-    if (!lista.length) html += '<span class="rb-ped"><span>Nada pendiente de recoger por ahora.</span></span>';
-  } else if (lista.length) {
-    var rojos = lista.filter(function (p) { return p.semaforo === 'rojo'; }).length;
-    html += '<span class="rb-ped">' + puntoSem(rojos ? 'rojo' : lista[0].semaforo) + '<span>' + lista.length + ' pedido(s) BOTICAN por recolectar' + (rojos ? ' · ' + rojos + ' vencido(s)' : '') + '</span></span>';
-  }
-  html += '<span class="rb-mas" onclick="event.stopPropagation();vistaRutas()">Rutas de hoy ›</span>';
-  var pd = S.datos.pendientes, misVig = pd ? pd.mios.filter(function (x) { return !x.cerrado; }).length : 0;
-  return html + '<span class="rb-mas">Pendientes por recoger' + (pd ? ' (' + pd.total + ')' : '') + ' ›' + (misVig ? ' · voy por ' + misVig : '') + '</span></button>';
+  return html + '<span class="rb-mas">Rutas de hoy ›</span></button>';
 }
 
 /** R2 · Por recolectar, ordenados por fecha compromiso. */
@@ -1060,6 +1053,7 @@ function tarjetaPend(i) {
 }
 function itemsPend() { var o = {}; ((S.datos.pendientes || {}).grupos || []).forEach(function (g) { g.items.forEach(function (i) { o[clave(i.codigo)] = i; }); }); return o; }
 function apartarMarcados() {
+  if (!enRuta()) return;   // 2.16.0 · Solo revisar
   var todos = itemsPend(), cods = Object.keys(S.pendSel).filter(function (k) { return S.pendSel[k] && todos[k]; }).map(function (k) { return { codigo: todos[k].codigo, tipo: todos[k].tipo }; });
   if (!cods.length) return;
   cargando('Apartando…');

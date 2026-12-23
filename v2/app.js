@@ -10,7 +10,7 @@
  *     cada paso (borrador).
  *   • Cada error trae el código de ERRORES_Y_SOLUCIONES.md.
  ***********************************************************************/
-var VERSION_APP = '2.15.0';
+var VERSION_APP = '2.16.0';
 var API = window.APPG_API || '';
 var ESPERA_MS = 30000;
 var CADA_SEG = 45;          // cada cuánto revisa si hay tareas nuevas (con la app abierta)
@@ -68,9 +68,18 @@ function idLocal() { return 'c' + Date.now().toString(36) + Math.random().toStri
    se queda en la misma altura; si es otra pantalla, empieza arriba. */
 function pintar(html) {
   var t = /<b>([^<]{0,80})<\/b>/.exec(String(html)), clave = (S.vista || '') + '|' + (t ? t[1] : '');
-  var y = window.scrollY || 0, misma = clave === S.pantalla;
-  $('app').innerHTML = html;
+  var y = window.scrollY || 0, misma = clave === S.pantalla, app = $('app');
+  app.innerHTML = html;
   window.scrollTo(0, misma ? y : 0);
+  /* 2.16.0 · TRANSICIÓN "pasar la página": solo cuando es OTRA pantalla (no al redibujar la misma).
+     Adelante, la página entra desde la derecha como si la voltearas; con "Volver" entra desde la izquierda.
+     Dura 0.22 s y usa solo movimiento y transparencia (lo más ligero para el celular); no frena los toques.
+     Si el celular tiene "reducir movimiento", no se anima. */
+  if (!misma && S.pantalla && app.classList) {
+    var atras = Date.now() - (S.toqueAtras || 0) < 800;
+    app.classList.remove('pasa', 'regresa'); void app.offsetWidth; app.classList.add(atras ? 'regresa' : 'pasa');
+    clearTimeout(S.relojPasa); S.relojPasa = setTimeout(function () { app.classList.remove('pasa', 'regresa'); }, 400);
+  }
   S.pantalla = clave;
 }
 var IC = {
@@ -87,6 +96,23 @@ var IC = {
   cam: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>'
 };
 
+/* 2.16.0 · RAPIDEZ: la foto (unos 200 KB de texto) se metía completa en la pantalla cada vez que se volvía a dibujar
+   (al tocar un motivo, escribir quién recibió…). Ahora se convierte UNA vez en un enlace interno del celular (blob)
+   y la pantalla solo lleva ese enlace corto. Lo que se guarda y se sube sigue siendo la misma foto. */
+var fotosVistas = [];
+function verFoto(f) {
+  if (!f || String(f).indexOf('data:image/jpeg;base64,') !== 0 || !window.URL || !URL.createObjectURL || !window.Blob) return f;
+  for (var i = 0; i < fotosVistas.length; i++) if (fotosVistas[i].f === f) return fotosVistas[i].u;
+  try {
+    var b = atob(f.slice(23)), a = new Uint8Array(b.length);
+    for (var j = 0; j < b.length; j++) a[j] = b.charCodeAt(j);
+    var u = URL.createObjectURL(new Blob([a], { type: 'image/jpeg' }));
+    fotosVistas.unshift({ f: f, u: u });
+    while (fotosVistas.length > 8) URL.revokeObjectURL(fotosVistas.pop().u);
+    return u;
+  } catch (e) { return f; }
+}
+
 /* ==================== Avisos ==================== */
 function toast(msg, tipo) {
   var p = document.querySelector('.toast'); if (p) p.remove();
@@ -97,28 +123,39 @@ function toast(msg, tipo) {
 function falla(e) { toast((e && e.message ? e.message : String(e)) + (e && e.codigo ? ' (' + e.codigo + ')' : ''), 'err'); sonido('error'); }
 function cargando(t) { quitarCargando(); var d = document.createElement('div'); d.className = 'cargando'; d.id = 'cargando'; d.innerHTML = '<div class="spinner"></div><span>' + esc(t || 'Un momento…') + '</span>'; document.body.appendChild(d); }
 function quitarCargando() { var d = $('cargando'); if (d) d.remove(); }
-/* ---------- Sonidos (elegidos el 3-nov: tarea=B · traspaso=C · escaneo=D · escaneoMal=B · entregado=B · error=A · noEntregado=B · subido=A)
-   Se generan en el celular (no hay archivos de audio). Timbres: marimba, campana, suave. ---------- */
+/* ---------- 2.16.0 · SONIDOS NUEVOS ----------
+   Se generan en el celular con Web Audio (no hay archivos, no se paga nada, no pesan).
+   Una "familia" fácil de aprender de oído:
+     • lo que SALE BIEN sube (notas que van hacia arriba, brillantes)
+     • lo que NO se pudo baja (notas que van hacia abajo, graves)
+     • lo que AVISA (llegó algo) es una melodía corta y reconocible
+   Timbres: cristal (claro, moderno), pulso (golpe corto tipo app), grave (para errores), aire (ruido filtrado, "fiu").
+   Los nombres son los mismos de antes, así ninguna pantalla cambia; se agregan "cancelado" y "salida". */
 var SONIDOS = {
-  tarea:       { vibra: [120, 60, 120, 60, 220], notas: [{ f: 523, d: .5, tipo: 'marimba' }, { f: 659, t: .12, d: .5, tipo: 'marimba' }, { f: 784, t: .24, d: .7, tipo: 'marimba' }, { f: 1047, t: .36, d: .9, tipo: 'marimba', v: .9 }] },
-  traspaso:    { vibra: [220, 100, 220], notas: [{ f: 440, d: .6, tipo: 'marimba' }, { f: 659, t: .16, d: .8, tipo: 'marimba' }] },
-  escaneo:     { vibra: [30, 40, 30], notas: [{ f: 1568, d: .07, tipo: 'suave' }, { f: 2093, t: .08, d: .1, tipo: 'suave' }] },
-  escaneoMal:  { vibra: [60, 60, 60], notas: [{ f: 220, d: .2, tipo: 'marimba' }, { f: 220, t: .14, d: .25, tipo: 'marimba' }] },
-  entregado:   { vibra: [80, 60, 200], notas: [{ f: 784, d: .5, tipo: 'campana', v: .8 }, { f: 1568, t: .16, d: 1.4, tipo: 'campana' }] },
-  error:       { vibra: [100, 60, 100, 60, 100], notas: [{ f: 659, d: .2, tipo: 'suave' }, { f: 523, t: .16, d: .2, tipo: 'suave' }, { f: 349, t: .32, d: .45, tipo: 'suave' }] },
-  noEntregado: { vibra: [50, 50, 50], notas: [{ f: 587, d: .3, tipo: 'marimba' }, { f: 587, t: .14, d: .35, tipo: 'marimba' }] },
-  subido:      { vibra: [40], notas: [{ f: 400, hasta: 1200, d: .35, tipo: 'suave', v: .7 }] },
-  // 2.15.0 · Escaneo en dos tiempos:
-  //   leido      = bip corto y agudo AL INSTANTE de leer la etiqueta (ya puedes pasar a la siguiente).
-  //   registrado = "ding-ding" que sube, cuando el servidor CONFIRMA que quedó registrado.
-  leido:       { vibra: [25], notas: [{ f: 2349, d: .05, tipo: 'suave', v: .9 }] },
-  registrado:  { vibra: [40, 50, 90], notas: [{ f: 988, d: .18, tipo: 'campana', v: .8 }, { f: 1319, t: .11, d: .35, tipo: 'campana', v: .9 }] }
+  // ESCANEO
+  leido:       { vibra: [18], notas: [{ tipo: 'aire', f: 4200, d: .025, v: .35 }, { tipo: 'pulso', f: 1760, hasta: 1480, d: .06, v: .8 }] },        // "tic" al leer la etiqueta
+  registrado:  { vibra: [30, 40, 60], notas: [{ tipo: 'cristal', f: 1319, d: .16, v: .7 }, { tipo: 'cristal', f: 1976, t: .09, d: .32, v: .75 }] }, // confirmado por el servidor: dos notas que suben
+  escaneo:     { vibra: [30, 40, 30], notas: [{ tipo: 'cristal', f: 1568, d: .12, v: .7 }, { tipo: 'cristal', f: 2093, t: .07, d: .22, v: .7 }] },
+  escaneoMal:  { vibra: [70, 50, 70], notas: [{ tipo: 'grave', f: 196, d: .12, v: .9 }, { tipo: 'grave', f: 165, t: .13, d: .2, v: .9 }] },     // no se pudo leer / no existe: "bu-bum" grave
+  // AVISOS (llegó algo)
+  tarea:       { vibra: [120, 60, 120, 60, 220], notas: [{ tipo: 'pulso', f: 784, d: .14 }, { tipo: 'pulso', f: 988, t: .1, d: .14 }, { tipo: 'cristal', f: 1175, t: .2, d: .22 }, { tipo: 'cristal', f: 1568, t: .3, d: .55, v: .8 }] }, // pedido nuevo: 4 notas que suben
+  traspaso:    { vibra: [200, 100, 200], notas: [{ tipo: 'cristal', f: 880, d: .35 }, { tipo: 'cristal', f: 1319, t: .18, d: .6, v: .8 }] },          // traspaso por recoger: "din-don" hacia arriba
+  // RESULTADOS
+  entregado:   { vibra: [60, 50, 160], notas: [{ tipo: 'pulso', f: 784, d: .1 }, { tipo: 'pulso', f: 1047, t: .07, d: .1 }, { tipo: 'cristal', f: 1319, t: .14, d: .25 }, { tipo: 'cristal', f: 1568, t: .21, d: .9, v: .85 }, { tipo: 'aire', f: 6000, t: .2, d: .35, v: .12 }] }, // éxito: arpegio brillante
+  noEntregado: { vibra: [50, 50, 50], notas: [{ tipo: 'pulso', f: 659, d: .16, v: .7 }, { tipo: 'pulso', f: 523, t: .14, d: .26, v: .7 }] },     // retorno / no entregué: dos notas que bajan, suaves
+  cancelado:   { vibra: [80, 60, 140], notas: [{ tipo: 'aire', f: 1800, hasta: 500, d: .28, v: .25 }, { tipo: 'pulso', f: 587, t: .05, d: .16, v: .7 }, { tipo: 'pulso', f: 440, t: .18, d: .34, v: .7 }] }, // cancelado: "fiu" hacia abajo
+  error:       { vibra: [100, 60, 100, 60, 100], notas: [{ tipo: 'grave', f: 147, d: .14 }, { tipo: 'grave', f: 147, t: .17, d: .14 }, { tipo: 'grave', f: 110, t: .34, d: .3 }] }, // algo falló: tres golpes graves
+  subido:      { vibra: [40], notas: [{ tipo: 'aire', f: 700, hasta: 3500, d: .3, v: .25 }, { tipo: 'cristal', f: 1760, t: .24, d: .4, v: .6 }] },     // volvió la señal y se subió todo: "fiu" hacia arriba + tin
+  salida:      { vibra: [60, 40, 120], notas: [{ tipo: 'aire', f: 400, hasta: 2200, d: .35, v: .2 }, { tipo: 'pulso', f: 659, t: .12, d: .12 }, { tipo: 'cristal', f: 988, t: .22, d: .45, v: .8 }] }  // salir a ruta: arranque que sube
 };
 var AC = null, SALIDA_AUDIO = null;
 function prepararAudio() {
   AC = new (window.AudioContext || window.webkitAudioContext)();
   var comp = AC.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
   SALIDA_AUDIO = AC.createGain(); SALIDA_AUDIO.gain.value = 0.9; SALIDA_AUDIO.connect(comp); comp.connect(AC.destination);
+  // 2.16.0: un eco muy corto y bajito (da "espacio", suena más moderno)
+  try { var eco = AC.createDelay(0.5), vuelta = AC.createGain(), mezcla = AC.createGain(); eco.delayTime.value = 0.11; vuelta.gain.value = 0.22; mezcla.gain.value = 0.18;
+    SALIDA_AUDIO.connect(eco); eco.connect(vuelta); vuelta.connect(eco); eco.connect(mezcla); mezcla.connect(comp); } catch (e) {}
 }
 /* 2.15.0: el celular solo deja sonar después de un toque en la pantalla. Al tocar "Escanear" se despierta el audio
    (con un sonido mudo), así el PRIMER código leído ya suena. */
@@ -139,8 +176,32 @@ function sonido(nombre) {
   } catch (e) {}
   try { if (navigator.vibrate && sn.vibra) navigator.vibrate(sn.vibra); } catch (e) {}
 }
+var RUIDO = null;
 function notaAudio(n, t0) {
   var t = t0 + (n.t || 0), d = n.d || 0.25, v = (n.v || 1) * 0.5;
+  // 2.16.0 · timbres nuevos
+  if (n.tipo === 'aire') {   // ruido filtrado: "tic" muy corto o "fiu" si cambia de tono
+    if (!RUIDO) { RUIDO = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); var ch = RUIDO.getChannelData(0); for (var k = 0; k < ch.length; k++) ch[k] = Math.random() * 2 - 1; }
+    var src = AC.createBufferSource(), bp = AC.createBiquadFilter(), ga = AC.createGain();
+    src.buffer = RUIDO; bp.type = 'bandpass'; bp.Q.value = 1.4; bp.frequency.setValueAtTime(n.f, t);
+    if (n.hasta) bp.frequency.exponentialRampToValueAtTime(n.hasta, t + d);
+    ga.gain.setValueAtTime(0.0001, t); ga.gain.exponentialRampToValueAtTime(v, t + Math.min(0.02, d / 3)); ga.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    src.connect(bp); bp.connect(ga); ga.connect(SALIDA_AUDIO); src.start(t); src.stop(t + d + 0.02); return;
+  }
+  if (n.tipo === 'pulso' || n.tipo === 'cristal' || n.tipo === 'grave') {
+    var cfg = { pulso: [['sine', 1, 1], ['triangle', 2, 0.12]], cristal: [['sine', 1, 1], ['sine', 3, 0.22], ['sine', 4.2, 0.07]], grave: [['triangle', 1, 1], ['sine', 2, 0.25]] }[n.tipo];
+    var lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = n.tipo === 'grave' ? 1400 : 10000; lp.connect(SALIDA_AUDIO);
+    cfg.forEach(function (c) {
+      var o = AC.createOscillator(), g = AC.createGain(); o.type = c[0];
+      o.frequency.setValueAtTime(n.f * c[1], t);
+      if (n.hasta) o.frequency.exponentialRampToValueAtTime(n.hasta * c[1], t + d * 0.8);
+      else if (n.tipo === 'pulso') o.frequency.exponentialRampToValueAtTime(n.f * c[1] * 0.985, t + d);   // golpecito: baja un pelo
+      var dec = n.tipo === 'cristal' ? d / Math.sqrt(c[1]) : d;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v * c[2], t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.04, dec));
+      o.connect(g); g.connect(lp); o.start(t); o.stop(t + d + 0.05);
+    });
+    return;
+  }
   var parciales = { marimba: [[1, 1], [4, 0.18], [10, 0.05]], campana: [[1, 1], [2.76, 0.4], [5.4, 0.18], [8.9, 0.06]], suave: [[1, 1], [2, 0.12]] }[n.tipo] || [[1, 1]];
   var filtro = AC.createBiquadFilter(); filtro.type = 'lowpass'; filtro.frequency.value = 9000; filtro.connect(SALIDA_AUDIO);
   parciales.forEach(function (p) {
@@ -201,6 +262,11 @@ function arrancar() {
       recargar();
     });
   }
+  // 2.16.0: se anota cuándo tocaste o moviste la pantalla, para no redibujarla en ese momento.
+  var toque = function (ev) { S.ultToque = Date.now(); var b = ev && ev.target && ev.target.closest ? ev.target.closest('.volver,[aria-label="Volver"]') : null; if (b) S.toqueAtras = Date.now(); };
+  document.addEventListener('pointerdown', toque, { passive: true, capture: true });
+  window.addEventListener('scroll', toque, { passive: true });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) guardarBorrador(true); });
   S.token = leer('token');
   DB.cola().then(function (c) { S.cola = c || []; });
   window.addEventListener('online', function () { subirCola(); actualizar(); });
@@ -234,8 +300,29 @@ function repararApp() {
 function decidirPrimeraVista() {
   var d = S.datos;
   if (leer('debeCambiar') === '1') return vistaCambiarClave(true);
-  if (!d.vehiculo || leer('dia') !== hoyTxt()) return vistaVehiculo(true);
+  if (!d.vehiculo || leer('dia') !== hoyTxt()) {
+    // 2.16.0 · "Solo revisar": hoy entraste sin salir a ruta, no se vuelve a preguntar el vehículo
+    if (leer('revisar') === hoyTxt()) { if (!S.vista || S.vista === 'arranque') vistaInicio(); return; }
+    return vistaVehiculo(true);
+  }
   if (!S.vista || S.vista === 'arranque') vistaInicio();
+}
+
+/* ==================== 2.16.0 · Modo "Solo revisar" ====================
+   Para entrar sin salir a ruta (sin vehículo ni "a pie"): ver pedidos, lo que llevas, avisos, el manual.
+   No se avisa al servidor (no queda como que saliste). Lo que mueve cosas (escanear, recolectar, entregar,
+   dejar varios, registrar entrega, apartar) pide primero elegir con qué sales. Dura solo el día de hoy. */
+function modoRevisar() { return leer('revisar') === hoyTxt() && !(S.datos && S.datos.vehiculo && leer('dia') === hoyTxt()); }
+function soloRevisar() {
+  guardar('revisar', hoyTxt()); S.vehSel = ''; S.vehChk = {}; S.vehTab = { foto: null, destino: '' };
+  toast('Entraste solo a revisar. Para escanear o entregar, toca "Salir a ruta".');
+  vistaInicio();
+}
+function enRuta() {
+  if (!modoRevisar()) return true;
+  modal('<h2>Estás en "Solo revisar"</h2><p>Para escanear, recolectar o entregar primero elige con qué sales hoy. No necesitas cerrar sesión.</p>' +
+    '<button class="btn" onclick="cerrarModal();vistaVehiculo(false)">Salir a ruta</button><button class="btn linea" onclick="cerrarModal()">Seguir revisando</button>');
+  return false;
 }
 
 /** Pide el inicio al servidor; si llegó algo nuevo, suena. */
@@ -251,10 +338,34 @@ function actualizar(primera, forzar) {
     d.lleva = d.lleva.filter(function (p) { return !enCola[clave(p.codigo)]; });
     d._vistos = S.vistos;
     if (d.vehiculo) guardar('dia', hoyTxt());
-    S.datos = d; DB.set('inicio', d);
+    /* 2.16.0 · RAPIDEZ: cada 45 s la app pregunta si hay algo nuevo. Antes SIEMPRE volvía a dibujar la pantalla
+       (aunque no hubiera nada nuevo) y a veces justo cuando estabas tocando un botón: el toque se perdía.
+       Ahora, si no cambió nada, no se toca la pantalla; y si cambió, espera a que dejes de tocar o escribir. */
+    var huella = JSON.stringify(Object.assign({}, d, { hora: '', robot: '', _vistos: null }));
+    var igual = huella === S.huellaInicio;
+    S.huellaInicio = huella;
+    S.datos = d;
+    if (!igual) DB.set('inicio', d);
     if (typeof aplicarTema === 'function') aplicarTema();
     if (primera || !S.vista) decidirPrimeraVista();
-    else if (S.vista === 'inicio') vistaInicio();
+    else if (!igual) repintarCuandoPueda(0);
+    if (nuevos.length && !primera) avisarNuevos(nuevos);
+  }).catch(function (e) {
+    quitarCargando();
+    if (!S.datos && S.token) pantallaSinDatos(e);
+    if (forzar) throw e;
+  }).then(function () { S.actualizando = false; pintarEstado(); }, function (e) { S.actualizando = false; pintarEstado(); throw e; });
+}
+function ocupado() {
+  var a = document.activeElement;
+  return Date.now() - (S.ultToque || 0) < 2500 || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+}
+function repintarCuandoPueda(n) {
+  if (ocupado() && n < 15) return setTimeout(function () { repintarCuandoPueda(n + 1); }, 1000);
+  repintarVista();
+}
+function repintarVista() {
+    if (S.vista === 'inicio') vistaInicio();
     else if (S.vista === 'pedidos') vistaPedidos();
     else if (S.vista === 'lleva') vistaLleva();
     else if (S.vista === 'parada' && S.parada) vistaParada(S.parada.k);
@@ -263,12 +374,6 @@ function actualizar(primera, forzar) {
     else if (S.vista === 'rutas') vistaRutas();
     else if (S.vista === 'avisos') vistaAvisos();
     else if (S.vista === 'mios') vistaMios();
-    if (nuevos.length && !primera) avisarNuevos(nuevos);
-  }).catch(function (e) {
-    quitarCargando();
-    if (!S.datos && S.token) pantallaSinDatos(e);
-    if (forzar) throw e;
-  }).then(function () { S.actualizando = false; pintarEstado(); }, function (e) { S.actualizando = false; pintarEstado(); throw e; });
 }
 
 /* ---------- Botón ↻ Refrescar: trae lo nuevo de Operaciones al momento ---------- */
@@ -310,13 +415,13 @@ function avisarNuevos(lista) {
   S.aviso = { texto: lista.length === 1 ? lista[0].texto : lista.length + (hayPedido ? ' tareas nuevas' : ' traspasos por recoger'), hora: Date.now() };
   sonido(hayPedido ? 'tarea' : 'traspaso');
   if (document.hidden && window.Notification && Notification.permission === 'granted' && navigator.serviceWorker) {
-    navigator.serviceWorker.ready.then(function (r) { r.showNotification('Nueva tarea', { body: S.aviso.texto, icon: '../iconos/icono-192.png', vibrate: [200, 100, 200], tag: 'tarea' }); }).catch(function () {});
+    navigator.serviceWorker.ready.then(function (r) { r.showNotification('Nueva tarea', { body: S.aviso.texto, icon: 'iconos/icono-192.png', vibrate: [200, 100, 200], tag: 'tarea' }); }).catch(function () {});
   }
   if (S.vista === 'inicio') vistaInicio();
 }
 
 function pantallaSinDatos(e) {
-  pintar('<div class="login"><div class="arriba"><img src="../iconos/icono-192.png" alt=""><b>No pude cargar tu día</b><span>' + esc(e.message) + '</span></div>' +
+  pintar('<div class="login"><div class="arriba"><img src="iconos/icono-192.png" alt=""><b>No pude cargar tu día</b><span>' + esc(e.message) + '</span></div>' +
     '<div class="abajo"><div class="aviso warn">Tu sesión sigue abierta. En cuanto haya señal se carga solo.</div><button class="btn" onclick="cargando(\'Cargando…\');avisoLento();actualizar(true)">Reintentar</button>' +
     '<button class="btn linea" onclick="repararApp()">Reparar la app</button><p class="nota">"Reparar" vuelve a bajar la app. No cierra tu sesión ni borra lo que tengas por subir.</p></div></div>');
 }
@@ -324,7 +429,7 @@ function pantallaSinDatos(e) {
 /* ==================== Entrar ==================== */
 function vistaLogin(msg) {
   S.vista = 'login';
-  pintar('<div class="login"><div class="arriba"><img src="../iconos/icono-192.png" alt="Logística FADERMEX">' +
+  pintar('<div class="login"><div class="arriba"><img src="iconos/icono-192.png" alt="Logística FADERMEX">' +
     '<b>Logística<br>FADERMEX</b><span>Entras una sola vez. Después la app abre directo, aunque la cierres.</span></div>' +
     '<form class="abajo" onsubmit="entrar(event)">' +
     (msg ? '<div class="aviso warn">' + esc(msg) + '</div>' : '') +
@@ -393,6 +498,10 @@ function vistaVehiculo(primera) {
       '<span class="ic">' + (v.tipo === 'MOTO' ? 'M' : v.tipo === 'NINGUNO' ? '—' : 'C') + '</span><span class="tx"><b>' + esc(v.nombre) + '</b><span>' +
       (v.enTaller ? 'En taller' : v.ocupadoPor ? 'Lo trae ' + esc(v.ocupadoPor) : v.tipo === 'MOTO' ? 'Moto' : v.tipo === 'NINGUNO' ? 'A pie o transporte público' : 'Auto') + '</span></span><span class="radio"></span></button>';
   });
+  if (!(d.vehiculo && leer('dia') === hoyTxt())) {
+    html += '<span class="etiqueta">¿No sales a ruta?</span><button class="veh revisar' + (modoRevisar() ? ' sel' : '') + '" onclick="soloRevisar()"><span class="ic">' + IC.lista + '</span>' +
+      '<span class="tx"><b>Solo voy a revisar</b><span>Ver pedidos, lo que llevo y avisos, sin vehículo</span></span><span class="radio"></span></button>';
+  }
   var v = d.vehiculos.filter(function (x) { return x.nombre === S.vehSel; })[0];
   if (v && v.tipo !== 'NINGUNO') {
     var lista = d.checklist[v.tipo] || d.checklist.AUTO || [];
@@ -404,7 +513,7 @@ function vistaVehiculo(primera) {
   }
   if (pideTableroNormal(v)) {   // camioneta sin "Salida especial": foto del tablero + a dónde va
     html += '<div class="bloque"><div class="cab-b"><b>Foto del tablero</b><span class="opc">que se vea km y gasolina</span></div>' +
-      '<div class="slots"><button class="slot-foto' + (S.vehTab.foto ? ' con' : '') + '" onclick="tomarFoto()">' + (S.vehTab.foto ? '<img src="' + S.vehTab.foto + '" alt="">' : '<b>+</b>') + '<span>Tablero' + (S.vehTab.foto ? ' ✓' : '') + '</span></button></div>' +
+      '<div class="slots"><button class="slot-foto' + (S.vehTab.foto ? ' con' : '') + '" onclick="tomarFoto()">' + (S.vehTab.foto ? '<img src=\"' + verFoto(S.vehTab.foto) + '\" alt="">' : '<b>+</b>') + '<span>Tablero' + (S.vehTab.foto ? ' ✓' : '') + '</span></button></div>' +
       '<label class="et" for="txtDestino">¿A dónde vas?</label><input class="campo" id="txtDestino" maxlength="150" placeholder="Destino o ruta (ej. Ruta Norte, Toluca…)" value="' + esc(S.vehTab.destino) + '" oninput="S.vehTab.destino=this.value"></div>';
   }
   if (v && v.especial && !(d.bitacora && d.bitacora.vehiculo === v.nombre)) {
@@ -461,13 +570,13 @@ function mandarVehiculo(checklist, motivo, tablero, especial, destino) {
   var datos = { vehiculo: S.vehSel, checklist: checklist, motivo: motivo, tablero: tablero, especial: especial };
   if (destino) datos.destino = destino;   // salida normal de la camioneta: no abre bitácora local (no se "entrega")
   srv('vehiculo', datos).then(function () {
-    quitarCargando(); S.datos.vehiculo = S.vehSel; guardar('dia', hoyTxt()); if (tablero && especial) bitacoraLocal(tablero); DB.set('inicio', S.datos);
+    quitarCargando(); sonido('salida'); S.datos.vehiculo = S.vehSel; guardar('dia', hoyTxt()); guardar('revisar', ''); if (tablero && especial) bitacoraLocal(tablero); DB.set('inicio', S.datos);
     var luego = S.despuesVeh; S.despuesVeh = null; if (luego) luego(); else vistaInicio(); actualizar();
   }).catch(function (e) {
     quitarCargando();
     if (e.red && S.despuesVeh) { var l2 = S.despuesVeh; S.despuesVeh = null; setTimeout(l2, 0); }
     else S.despuesVeh = null;
-    if (e.red) { S.datos.vehiculo = S.vehSel; guardar('dia', hoyTxt()); encolar('vehiculo', datos, 'Vehículo ' + S.vehSel); if (tablero && especial) bitacoraLocal(tablero); vistaInicio(); }
+    if (e.red) { S.datos.vehiculo = S.vehSel; guardar('dia', hoyTxt()); guardar('revisar', ''); encolar('vehiculo', datos, 'Vehículo ' + S.vehSel); if (tablero && especial) bitacoraLocal(tablero); vistaInicio(); }
     else falla(e);
   });
 }
@@ -495,7 +604,7 @@ function ponerFotoTablero(f) {
   t.dest = 'tablero'; beep(); vistaTablero();
 }
 function slotFoto(dest, titulo, f) {
-  return '<button class="slot-foto' + (f ? ' con' : '') + '" onclick="fotoTab(\'' + esc(dest).replace(/'/g, "\\'") + '\')">' + (f ? '<img src="' + f + '" alt="">' : '<b>+</b>') + '<span>' + esc(titulo) + (f ? ' ✓' : '') + '</span></button>';
+  return '<button class="slot-foto' + (f ? ' con' : '') + '" onclick="fotoTab(\'' + esc(dest).replace(/'/g, "\\'") + '\')">' + (f ? '<img src="' + verFoto(f) + '" alt="">' : '<b>+</b>') + '<span>' + esc(titulo) + (f ? ' ✓' : '') + '</span></button>';
 }
 function campoTxt(id, campo, ph, sub) {
   var t = S.tablero, v = sub ? t[sub][campo] : t[campo];
@@ -519,6 +628,7 @@ function bloqueAnterior(a, conFotos) {
 }
 function fechaCortaTxt(t) { var f = typeof fechaCorta === 'function' ? fechaCorta(t) : null; return f ? f.txt : String(t || ''); }
 function vistaTablero() {
+  gpsPrevio();   // 2.16.0
   var t = S.tablero; if (!t) return vistaInicio();
   S.vista = 'tablero'; pararEscaner();
   var sal = t.modo === 'SALIDA', cfg = revCfg();
@@ -670,18 +780,19 @@ function vistaWAVehiculo(w) {
   S.wa = { msg: msg, foto: w.foto, id: 'tablero' };
   pintar('<div class="listo"><div class="verde-top"><span class="palomita">' + IC.palomita + '</span><b>' + (w.persona ? (sal ? esc(w.vehiculo) + ' prestada' : esc(w.vehiculo) + ' de vuelta') : sal ? 'Listo: traes ' + esc(w.vehiculo) : esc(w.vehiculo) + ' entregada') + '</b><span>' +
     (sal ? (w.persona ? 'Cuando la regrese: Vehículos → "Recibir de vuelta"' : 'Al regresar toca "Entregar" en tu inicio') : (w.recorrio !== '' && w.recorrio != null ? 'Recorrió ' + esc(String(w.recorrio)) + ' km' : 'Quedó registrada')) + '</span></div>' +
-    '<div class="cuerpo"><b>¿Mandarlo al grupo?</b><div class="wa-burbuja"><div>' + (w.foto ? '<img src="' + w.foto + '" alt="">' : '') + '<pre>' + esc(msg) + '</pre></div></div>' +
+    '<div class="cuerpo"><b>¿Mandarlo al grupo?</b><div class="wa-burbuja"><div>' + (w.foto ? '<img src=\"' + verFoto(w.foto) + '\" alt="">' : '') + '<pre>' + esc(msg) + '</pre></div></div>' +
     (w.foto ? '<label class="check"><input type="checkbox" id="waFoto" checked> Incluir la foto del tablero</label>' : '') + '</div>' +
     '<div class="pie"><button class="btn wa" onclick="mandarWA()">Mandar al grupo por WhatsApp</button><button class="btn linea" onclick="' + (w.persona ? 'admVehiculos()' : sal ? 'vistaInicio()' : 'vistaVehiculo(true)') + '">' + (w.persona || sal ? 'Ahora no' : 'Ahora no · ¿en qué sigues?') + '</button></div></div>');
 }
 /* ---------- Dejar la camioneta (salida normal): foto del tablero + dónde la dejó + dónde quedaron las llaves ---------- */
 function vistaDejar() {
+  gpsPrevio();   // 2.16.0
   var b = S.datos.bitacora; if (!b) return vistaInicio();
   S.vista = 'dejar'; S.dejar = S.dejar || { foto: null, donde: '', llaves: '', obs: '' };
   var d = S.dejar, campo = function (id, k, ph) { return '<input class="campo" id="' + id + '" maxlength="150" placeholder="' + esc(ph) + '" value="' + esc(d[k]) + '" oninput="S.dejar.' + k + '=this.value">'; };
   pintar('<div class="barra"><button class="volver" onclick="vistaInicio()" aria-label="Volver">' + IC.atras + '</button><div class="titulo"><b>Dejar camioneta</b><small>' + esc(b.vehiculo) + ' · salió ' + esc(String(b.salida).slice(11)) + (b.destino ? ' a ' + esc(b.destino) : '') + '</small></div></div><div class="cuerpo">' +
     '<div class="bloque"><div class="cab-b"><span class="paso' + (d.foto ? ' ok' : '') + '">1</span><b>Foto del tablero</b><span class="req">obligatoria</span></div>' +
-    (d.foto ? '<div class="previa"><img src="' + d.foto + '" alt="Tablero"><button onclick="tomarFoto()">Repetir</button></div>' : '<button class="zona-foto" onclick="tomarFoto()">' + IC.cam + '<b>Tomar foto</b><small>Que se vea el km y la gasolina</small></button>') + '</div>' +
+    (d.foto ? '<div class="previa"><img src=\"' + verFoto(d.foto) + '\" alt="Tablero"><button onclick="tomarFoto()">Repetir</button></div>' : '<button class="zona-foto" onclick="tomarFoto()">' + IC.cam + '<b>Tomar foto</b><small>Que se vea el km y la gasolina</small></button>') + '</div>' +
     '<div class="bloque"><div class="cab-b"><span class="paso' + (d.donde ? ' ok' : '') + '">2</span><label class="et" for="inDonde" style="flex:1">¿Dónde la dejaste?</label><span class="req">obligatorio</span></div>' + campo('inDonde', 'donde', 'Ej. Oficinas, cajón 3') + '</div>' +
     '<div class="bloque"><div class="cab-b"><span class="paso' + (d.llaves ? ' ok' : '') + '">3</span><label class="et" for="inLlaves" style="flex:1">¿Dónde dejaste las llaves?</label><span class="req">obligatorio</span></div>' + campo('inLlaves', 'llaves', 'Ej. Recepción, con Lalo') + '</div>' +
     '<div class="bloque"><div class="cab-b"><span class="paso">4</span><label class="et" for="inObsD" style="flex:1">¿Algo que reportar?</label><span class="opc">opcional</span></div>' +
@@ -715,7 +826,7 @@ function vistaWADeja(w) {
   var msg = l.join('\n');
   S.wa = { msg: msg, foto: w.foto, id: 'tablero' };
   pintar('<div class="listo"><div class="verde-top"><span class="palomita">' + IC.palomita + '</span><b>' + esc(w.vehiculo) + ' entregada</b><span>' + esc(w.donde) + '</span></div>' +
-    '<div class="cuerpo"><b>¿Mandarlo al grupo?</b><div class="wa-burbuja"><div><img src="' + w.foto + '" alt=""><pre>' + esc(msg) + '</pre></div></div>' +
+    '<div class="cuerpo"><b>¿Mandarlo al grupo?</b><div class="wa-burbuja"><div><img src=\"' + verFoto(w.foto) + '\" alt=""><pre>' + esc(msg) + '</pre></div></div>' +
     '<label class="check"><input type="checkbox" id="waFoto" checked> Incluir la foto del tablero</label></div>' +
     '<div class="pie"><button class="btn wa" onclick="mandarWA()">Mandar al grupo por WhatsApp</button><button class="btn linea" onclick="vistaVehiculo(true)">Ahora no · ¿en qué sigues?</button></div></div>');
 }
@@ -729,7 +840,7 @@ function vistaWASaleCamioneta(w, hora) {
   var msg = l.join('\n');
   S.wa = { msg: msg, foto: w.foto, id: 'tablero' };
   pintar('<div class="listo"><div class="verde-top"><span class="palomita">' + IC.palomita + '</span><b>Listo: sales en ' + esc(w.vehiculo) + '</b><span>' + esc(w.destino) + '</span></div>' +
-    '<div class="cuerpo"><b>¿Mandarlo al grupo?</b><div class="wa-burbuja"><div>' + (w.foto ? '<img src="' + w.foto + '" alt="">' : '') + '<pre>' + esc(msg) + '</pre></div></div>' +
+    '<div class="cuerpo"><b>¿Mandarlo al grupo?</b><div class="wa-burbuja"><div>' + (w.foto ? '<img src=\"' + verFoto(w.foto) + '\" alt="">' : '') + '<pre>' + esc(msg) + '</pre></div></div>' +
     (w.foto ? '<label class="check"><input type="checkbox" id="waFoto" checked> Incluir la foto del tablero</label>' : '') + '</div>' +
     '<div class="pie"><button class="btn wa" onclick="mandarWA()">Mandar al grupo por WhatsApp</button><button class="btn linea" onclick="vistaInicio()">Ahora no</button></div></div>');
 }
@@ -759,17 +870,17 @@ function vistaInicio() {
   var x = estadoTexto();
   var aviso = S.aviso && Date.now() - S.aviso.hora < 30 * 60000 ? S.aviso : null;
   var conTarjeta = !!aviso || (window.Notification && Notification.permission === 'default');
-  var html = '<div class="cab' + (conTarjeta ? ' con-tarjeta' : '') + '"><div class="cab-fila"><img src="../iconos/icono-192.png" alt="">' +
+  var html = '<div class="cab' + (conTarjeta ? ' con-tarjeta' : '') + '"><div class="cab-fila"><img src="iconos/icono-192.png" alt="">' +
     '<div class="cab-nombre"><small>' + saludo() + ' · Gestoría</small><b>' + esc(d.gestor.nombre) + '</b></div>' +
     btnRefrescar() +
     (perfil().admin ? '<button class="btn-ic" onclick="entrarAdmin()" aria-label="Administración">' + ICP.escudo + '</button>' : '') +
     '<button class="btn-ic" onclick="vistaAvisos()" aria-label="Avisos">' + IC.campana + (avisosSinLeer().length ? '<span class="cuenta-av">' + avisosSinLeer().length + '</span>' : aviso ? '<span class="punto"></span>' : '') + '</button></div>' +
-    '<div class="chips"><button class="chip" onclick="vistaVehiculo(false)">' + esc(d.vehiculo || 'Sin vehículo') + ' · cambiar</button>' +
+    '<div class="chips"><button class="chip' + (modoRevisar() ? ' revisando' : '') + '" onclick="vistaVehiculo(false)">' + (modoRevisar() ? 'Solo revisando · salir a ruta' : esc(d.vehiculo || 'Sin vehículo') + ' · cambiar') + '</button>' +
     '<span class="chip" id="estado" onclick="verCola()"><i class="' + (x.amb ? 'amb' : '') + '"></i>' + esc(x.t) + '</span></div></div>';
   if (aviso) html += '<div class="tarjeta-aviso"><span class="ic">' + IC.campana + '</span><span class="tx"><small>Nueva tarea · ' + haceTxt(aviso.hora) + '</small><b>' + esc(aviso.texto) + '</b></span><button class="b" onclick="S.aviso=null;vistaPedidos()">Ver</button></div>';
   else if (window.Notification && Notification.permission === 'default') html += '<div class="tarjeta-aviso bien"><span class="ic">' + IC.campana + '</span><span class="tx"><small>Avisos</small><b>Activa el sonido de tareas nuevas</b></span><button class="b" onclick="pedirAvisos()">Activar</button></div>';
 
-  html += '<div class="cuerpo con-nav">' + bloqueAvisos() + tarjetaBitacora() + tarjetaRutaBotican() + '<div class="rejilla">' +
+  html += '<div class="cuerpo con-nav">' + (modoRevisar() ? '<div class="aviso revisar"><b>Solo revisando.</b> Puedes ver pedidos, lo que llevas y avisos. Para escanear o entregar: <button class="b" onclick="vistaVehiculo(false)">Salir a ruta</button></div>' : '') + bloqueAvisos() + tarjetaBitacora() + tarjetaRutaBotican() + '<div class="rejilla">' +
     '<button class="grande" onclick="vistaEscaner(\'recolectar\')"><span class="ic">' + IC.scan + '</span><span><b>Escanear</b><small>Recolecta o entrega con la cámara</small></span></button>' +
     '<button class="mosaico" onclick="vistaPedidos()"><span class="fila"><span style="color:var(--azul)">' + IC.casa + '</span><span class="num">' + d.pedidos.length + '</span></span><b>Pedidos a domicilio</b></button>' +
     '<button class="mosaico" onclick="vistaLleva()"><span class="fila"><span style="color:var(--verde)">' + IC.caja + '</span><span class="num">' + d.lleva.length + '</span></span><b>Lo que llevo</b></button>' +
@@ -873,6 +984,7 @@ function abrirSOS(i) {
 
 /* ==================== Cierre (entregar / no entregué / paquetería) ==================== */
 function abrirCierre(tipo, i, resultado) {
+  if (!enRuta()) return;   // 2.16.0 · Solo revisar
   var x = tipo === 'PEDIDO' ? S.datos.pedidos[i] : S.datos.lleva[i];
   if (!x) return;
   S.volverA = tipo === 'PEDIDO' ? 'pedidos' : 'lleva';
@@ -891,6 +1003,7 @@ function abrirCierre(tipo, i, resultado) {
     S.cierre.botSuc = true; S.cierre.cliente = inf.cliente || S.cierre.cliente; S.cierre.destinoSuc = String(inf.direccion).trim();
     S.cierre.sucursal = m ? m.nombre : '';
   }
+  gpsPrevio();   // 2.16.0: la ubicación se va pidiendo desde ya
   pintarCierre();
 }
 function reglaFoto(c) {
@@ -945,7 +1058,7 @@ function pintarCierre() {
   }
   html += '<div class="bloque"><div class="cab-b"><span class="paso' + (c.foto ? ' ok' : '') + '">' + (n++) + '</span><b>' + (entrega ? (c.botSuc ? 'Foto de la entrega en sucursal' : c.tipo === 'PEDIDO' ? 'Foto de la fachada' : 'Foto de la entrega') : paq ? 'Foto de la guía o comprobante' : 'Foto de evidencia') + '</b>' +
     (pideFoto ? '<span class="req">obligatoria</span>' : '<span class="opc">opcional</span>') + '</div>' +
-    (c.foto ? '<div class="previa"><img src="' + c.foto + '" alt="Foto tomada"><button onclick="tomarFoto()">Repetir</button></div>'
+    (c.foto ? '<div class="previa"><img src=\"' + verFoto(c.foto) + '\" alt="Foto tomada"><button onclick="tomarFoto()">Repetir</button></div>'
             : '<button class="zona-foto" onclick="tomarFoto()">' + IC.cam + '<b>Tomar foto</b><small>' + (entrega ? (c.tipo === 'PEDIDO' && !c.botSuc ? 'Que se vea el número de la casa o el negocio' : 'Dónde y a quién lo entregaste') : 'Dónde y qué pasó') + '</small></button>') + '</div>';
   if (entrega && c.tipo === 'PEDIDO' && !c.botSuc) {
     html += '<div class="bloque"><div class="cab-b"><span class="paso' + (c.recibio ? ' ok' : '') + '">' + (n++) + '</span><label class="et" for="inRecibio" style="flex:1">¿Quién recibió?</label>' +
@@ -1012,7 +1125,7 @@ function enviarCierre() {
       S.datos.lleva = S.datos.lleva.filter(function (p) { return clave(p.codigo) !== clave(c.id); });
       if (entrega) S.datos.hoy.entregados++; else if (c.resultado !== 'PAQUETERIA') S.datos.hoy.noEntregados++;
       DB.set('inicio', S.datos); DB.del('borrador');
-      quitarCargando(); sonido(entrega ? 'entregado' : 'noEntregado');
+      quitarCargando(); sonido(entrega ? 'entregado' : c.resultado === 'CANCELADO' ? 'cancelado' : 'noEntregado');
       var hecho = c; S.cierre = null;
       var parada = S.volverParada && armarParadas().porK[S.volverParada];
       if (entrega && c.tipo === 'PEDIDO' && !fac) vistaListo(hecho);
@@ -1037,7 +1150,7 @@ function vistaListo(c) {
   S.wa = { msg: msg, foto: c.foto, id: c.id };
   pintar('<div class="listo"><div class="verde-top"><span class="palomita">' + IC.palomita + '</span><b>Entrega registrada</b><span><span class="mono">' + esc(c.id) + '</span> · ya salió de tus pendientes</span></div>' +
     '<div class="cuerpo"><b>¿Avisar por WhatsApp?</b><p class="nota" style="text-align:left;margin:0">Tú eliges a quién se lo mandas: al cliente, al vendedor o al grupo.</p>' +
-    '<div class="wa-burbuja"><div>' + (c.foto ? '<img src="' + c.foto + '" alt="">' : '') + '<pre>' + esc(msg) + '</pre></div></div>' +
+    '<div class="wa-burbuja"><div>' + (c.foto ? '<img src=\"' + verFoto(c.foto) + '\" alt="">' : '') + '<pre>' + esc(msg) + '</pre></div></div>' +
     (c.foto ? '<label class="check"><input type="checkbox" id="waFoto" checked> Incluir la foto de la fachada</label>' : '') + '</div>' +
     '<div class="pie"><button class="btn wa" onclick="mandarWA()">Enviar por WhatsApp</button><button class="btn linea" onclick="vistaPedidos()">Ahora no · siguiente pedido</button></div></div>');
 }
@@ -1053,7 +1166,15 @@ function mandarWA() {
 }
 
 /* ---------- borrador: lo que se está capturando sobrevive si Android cierra la app ---------- */
-function guardarBorrador() { if (S.cierre) { preservar(); DB.set('borrador', { c: S.cierre, t: Date.now() }); } }
+/* 2.16.0 · RAPIDEZ: antes se guardaba el borrador (foto + firma) en CADA letra que se escribía, y cada vez se volvía a
+   convertir la firma en imagen. Ahora se guarda 0.7 s después de la última letra, o al momento (ya=true) antes de
+   abrir la cámara o si la app se va al fondo. Nada se pierde. */
+var relojBorrador = null;
+function guardarBorrador(ya) {
+  clearTimeout(relojBorrador);
+  var hazlo = function () { if (S.cierre) { preservar(); DB.set('borrador', { c: S.cierre, t: Date.now() }); } };
+  if (ya === true) hazlo(); else relojBorrador = setTimeout(hazlo, 700);
+}
 function ofrecerBorrador() {
   if (!S.token) return;
   DB.get('borrador').then(function (b) {
@@ -1111,6 +1232,7 @@ function verCola() {
      entregar   = leo UNO y se abre su pantalla de entrega
      varios     = leo VARIOS de "Lo que llevo" y después los dejo todos juntos en un mismo lugar (una foto) */
 function vistaEscaner(modo) {
+  if (!enRuta()) return;   // 2.16.0 · Solo revisar
   desbloquearAudio();
   S.vista = 'escaner'; S.modoScan = modo || S.modoScan; pararEscaner();
   if (S.modoScan === 'recolectar') S.leidos = S.leidos || [];
@@ -1261,6 +1383,7 @@ function entregarLeido(codigo) {
    Cada uno queda como su propio cierre (mismo lugar, misma foto, misma hora), igual que si los entregaras uno por uno. */
 function loteNuevo() { return { sel: {}, orden: [], lugar: '', otro: '', foto: null, recibio: '', nota: '' }; }
 function marcarParaLote(codigo) {
+  if (!enRuta()) return;   // 2.16.0 · Solo revisar
   S.lote = S.lote || loteNuevo();
   var k = clave(codigo), x = S.datos.lleva.filter(function (l) { return clave(l.codigo) === k; })[0];
   if (!x) { sonido('escaneoMal'); return toast(codigo + ' no está en lo que llevas. Recolecta primero.', 'err'); }
@@ -1301,6 +1424,8 @@ function lotePres() {
 function loteMarcados() { var L = S.lote || {}; return S.datos.lleva.filter(function (l) { return L.sel && L.sel[l.codigo]; }); }
 function loteFotoObligatoria(marc) { return marc.some(function (x) { return x.tipo === 'PEDIDO'; }); }   // un pedido BOTICAN que se deja en sucursal siempre lleva foto
 function vistaEntregaLote() {
+  if (!enRuta()) return;   // 2.16.0 · Solo revisar
+  gpsPrevio();   // 2.16.0
   S.lote = S.lote || loteNuevo();
   S.vista = 'lote'; pararEscaner();
   var L = S.lote, marc = loteMarcados(), fotoObl = loteFotoObligatoria(marc), sucs = S.datos.sucursales || [];
@@ -1322,7 +1447,7 @@ function vistaEntregaLote() {
   if (distintos.length) html += '<div class="aviso warn">' + distintos.length + ' de los marcados iba' + (distintos.length > 1 ? 'n' : '') + ' a otro lugar (' + esc(distintos.map(function (x) { return x.codigo + ' → ' + x.destinoSucursal; }).join(', ')) + '). Si es correcto, sigue; si no, quítalo de la lista.</div>';
   html += '</div>';
   html += '<div class="bloque"><div class="cab-b"><span class="paso' + (L.foto ? ' ok' : '') + '">3</span><b>Foto de la entrega</b>' + (fotoObl ? '<span class="req">obligatoria</span>' : '<span class="opc">opcional</span>') + '</div>' +
-    (L.foto ? '<div class="previa"><img src="' + L.foto + '" alt="Foto tomada"><button onclick="lotePres();tomarFoto()">Repetir</button></div>'
+    (L.foto ? '<div class="previa"><img src=\"' + verFoto(L.foto) + '\" alt="Foto tomada"><button onclick="lotePres();tomarFoto()">Repetir</button></div>'
             : '<button class="zona-foto" onclick="lotePres();tomarFoto()">' + IC.cam + '<b>Tomar foto</b><small>Una foto para ' + (marc.length === 1 ? 'el marcado' : 'los ' + marc.length) + ': que se vean los paquetes</small></button>') +
     '<label class="et" for="inRecLote">¿Quién recibió? <span class="opc">(opcional)</span></label><input class="campo" id="inRecLote" autocomplete="off" value="' + esc(L.recibio) + '" oninput="S.lote.recibio=this.value">' +
     '<label class="et" for="inNotaLote">Nota <span class="opc">(opcional)</span></label><input class="campo" id="inNotaLote" autocomplete="off" value="' + esc(L.nota) + '" oninput="S.lote.nota=this.value"></div>';
@@ -1470,7 +1595,7 @@ function codigoDeFoto() {
 /* La cámara normal del celular hacía que Android cerrara el navegador en celulares con poca memoria. */
 var camFoto = null;
 function tomarFoto() {
-  preservar(); guardarBorrador(); if (S.vista === 'libre') libPres();
+  preservar(); guardarBorrador(true); if (S.vista === 'libre') libPres();
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return fotoDeArchivo();
   cerrarCamFoto();
   document.body.insertAdjacentHTML('beforeend', '<div class="cam-foto" id="camFoto"><video playsinline muted autoplay></video><div class="cam-aviso" id="camAviso">Abriendo cámara…</div>' +
@@ -1513,7 +1638,7 @@ function ponerFoto(f) {
   if (!S.cierre) return; S.cierre.foto = f; beep(); pintarCierre();
 }
 function fotoDeArchivo() {
-  preservar(); guardarBorrador(); if (S.vista === 'libre') libPres();
+  preservar(); guardarBorrador(true); if (S.vista === 'libre') libPres();
   elegirArchivo(function (f) {
     cargando('Procesando foto…');
     reducirFoto(f, 1280).then(function (cv) { var u = cv.toDataURL('image/jpeg', 0.72); cv.width = cv.height = 0; quitarCargando(); ponerFoto(u); })
@@ -1532,33 +1657,52 @@ function reducirFoto(file, max) {
 }
 
 /* ==================== Firma ==================== */
-var firmaCtx = null, firmando = false, hayFirma = false;
+var firmaCtx = null, firmando = false, hayFirma = false, firmaCache = null, firmaSucia = false;
 function prepararFirma() {
   var cv = $('firmaCanvas'); if (!cv) return;
-  var r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  var r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);   // 2.16.0: máximo 2x (la firma pesa 2 veces menos y se ve igual)
   cv.width = r.width * dpr; cv.height = r.height * dpr;
   firmaCtx = cv.getContext('2d'); firmaCtx.scale(dpr, dpr);
   firmaCtx.fillStyle = '#fff'; firmaCtx.fillRect(0, 0, r.width, r.height);
   firmaCtx.strokeStyle = '#111'; firmaCtx.lineWidth = 2.6; firmaCtx.lineCap = 'round'; firmaCtx.lineJoin = 'round';
-  hayFirma = false;
+  hayFirma = false; firmaCache = S.cierre && S.cierre.firma || null; firmaSucia = false;
   if (S.cierre && S.cierre.firma) { var im = new Image(); im.onload = function () { firmaCtx.drawImage(im, 0, 0, r.width, r.height); hayFirma = true; }; im.src = S.cierre.firma; }
   function xy(e) { var b = cv.getBoundingClientRect(), t = e.touches ? e.touches[0] : e; return { x: t.clientX - b.left, y: t.clientY - b.top }; }
   function ini(e) { e.preventDefault(); firmando = true; hayFirma = true; var p = xy(e); firmaCtx.beginPath(); firmaCtx.moveTo(p.x, p.y); }
-  function mov(e) { if (!firmando) return; e.preventDefault(); var p = xy(e); firmaCtx.lineTo(p.x, p.y); firmaCtx.stroke(); }
+  function mov(e) { if (!firmando) return; e.preventDefault(); var p = xy(e); firmaCtx.lineTo(p.x, p.y); firmaCtx.stroke(); firmaSucia = true; }
   function fin(e) { if (e) e.preventDefault(); if (firmando) { firmando = false; guardarBorrador(); } }
   cv.addEventListener('touchstart', ini, { passive: false }); cv.addEventListener('touchmove', mov, { passive: false }); cv.addEventListener('touchend', fin, { passive: false });
   cv.addEventListener('mousedown', ini); cv.addEventListener('mousemove', mov); cv.addEventListener('mouseup', fin); cv.addEventListener('mouseleave', fin);
 }
-function limpiarFirma() { var cv = $('firmaCanvas'); if (!cv || !firmaCtx) return; var r = cv.getBoundingClientRect(); firmaCtx.fillStyle = '#fff'; firmaCtx.fillRect(0, 0, r.width, r.height); hayFirma = false; if (S.cierre) { S.cierre.firma = null; guardarBorrador(); } }
-function leerFirma() { var cv = $('firmaCanvas'); return cv && hayFirma ? cv.toDataURL('image/png') : null; }
+function limpiarFirma() { var cv = $('firmaCanvas'); if (!cv || !firmaCtx) return; var r = cv.getBoundingClientRect(); firmaCtx.fillStyle = '#fff'; firmaCtx.fillRect(0, 0, r.width, r.height); hayFirma = false; firmaCache = null; firmaSucia = false; if (S.cierre) { S.cierre.firma = null; guardarBorrador(); } }
+// 2.16.0: la firma se convierte en imagen solo si cambió desde la última vez (antes: en cada letra y en cada toque).
+function leerFirma() {
+  var cv = $('firmaCanvas'); if (!cv || !hayFirma) return null;
+  if (firmaSucia || !firmaCache) { firmaCache = cv.toDataURL('image/png'); firmaSucia = false; }
+  return firmaCache;
+}
 
 /* ==================== GPS ==================== */
+/* 2.16.0 · RAPIDEZ: antes, al tocar "Finalizar entrega", la app esperaba hasta 6 s a que el GPS contestara.
+   Ahora la ubicación se pide en cuanto se abre la pantalla de entrega (mientras tomas la foto) y al guardar
+   se usa la que ya llegó. Si todavía no llega, se espera máximo 2 s. */
+var GPS_VIGENTE_MS = 3 * 60000, GPS_ESPERA_MS = 2000;
+function gpsPrevio() {
+  if (!navigator.geolocation || S.gpsPidiendo) return;
+  if (S.gps && Date.now() - S.gps.t < 60000) return;
+  S.gpsPidiendo = true;
+  try {
+    navigator.geolocation.getCurrentPosition(function (p) { S.gpsPidiendo = false; S.gps = { lat: p.coords.latitude.toFixed(6), lng: p.coords.longitude.toFixed(6), t: Date.now() }; },
+      function () { S.gpsPidiendo = false; }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
+  } catch (e) { S.gpsPidiendo = false; }
+}
 function obtenerGPS() {
   return new Promise(function (res) {
+    var sirve = function () { return S.gps && Date.now() - S.gps.t < GPS_VIGENTE_MS ? { lat: S.gps.lat, lng: S.gps.lng } : null; };
+    var ya = sirve(); if (ya) return res(ya);
     if (!navigator.geolocation) return res({ lat: '', lng: '' });
-    var listo = false, t = setTimeout(function () { if (!listo) { listo = true; res({ lat: '', lng: '' }); } }, 6000);
-    navigator.geolocation.getCurrentPosition(function (p) { if (listo) return; listo = true; clearTimeout(t); res({ lat: p.coords.latitude.toFixed(6), lng: p.coords.longitude.toFixed(6) }); },
-      function () { if (listo) return; listo = true; clearTimeout(t); res({ lat: '', lng: '' }); }, { enableHighAccuracy: true, timeout: 5500, maximumAge: 30000 });
+    gpsPrevio();
+    var n = 0, i = setInterval(function () { var g = sirve(); n += 100; if (g || n >= GPS_ESPERA_MS) { clearInterval(i); res(g || { lat: '', lng: '' }); } }, 100);
   });
 }
 

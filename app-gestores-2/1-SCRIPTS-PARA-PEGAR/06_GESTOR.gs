@@ -157,11 +157,16 @@ function _boticanInicio() {
 function _syncRapido(forzar) {
   var cache = CacheService.getScriptCache();
   if (!forzar && cache.get('sync_rapido')) return;
+  /* 0.6.2 · RAPIDEZ: desde la app esta llamada a OPERACIONES está fallando (código 403, ver APP_Log "SYNC_RAPIDO")
+     y cada vez hacía esperar al gestor. Si falló, ya no se vuelve a intentar en 10 minutos (salvo con ↻ Refrescar).
+     El robot sigue trayendo lo nuevo de Operaciones cada minuto. Cuando se arregle el 403, vuelve a ser inmediato solo. */
+  if (!forzar && cache.get('sync_fallo')) return;
   cache.put('sync_rapido', '1', 20);
   var candado = LockService.getScriptLock();
   if (!candado.tryLock(forzar ? 3000 : 100)) return;
   try { _robotPedidos(); }
   catch (e) {   // el robot lo intenta en su vuelta; se anota (1 vez cada 10 min) para saber si la app no alcanza a OPERACIONES
+    cache.put('sync_fallo', '1', 600);
     if (!cache.get('sync_err')) { cache.put('sync_err', '1', 600); _log('sistema', 'SYNC_RAPIDO', (e.codigo ? '[' + e.codigo + '] ' : '') + e.message); }
   } finally { candado.releaseLock(); }
 }
@@ -520,12 +525,31 @@ function _exigeFirma(contenido, cfg) {
   return _lista(cfg.PALABRAS_EXIGEN_FIRMA).some(function (w) { return w && c.indexOf(_norm(w)) >= 0; });
 }
 
-/** Anota un problema numerado P-0001… y devuelve su número. */
+/** Anota un problema numerado P-0001… y devuelve su número.
+ *  0.6.0 · ARREGLO:
+ *   • Ya no lee toda la pestaña: solo los últimos 300 renglones (antes leía los ~24,000 en cada problema).
+ *   • El número ya no se corta a 4 cifras (después de P-9999 salía siempre "P-0000"): sigue P-10000, P-10001…
+ *     El último número se guarda en Propiedades del script (PROBLEMA_ULTIMO) para no tener que buscarlo.
+ *   • Si el mismo problema (mismo código y mismo texto) sigue sin resolver, NO se repite: devuelve el número que ya tiene. */
 function _problema(codigo, quien, detalle) {
-  var t = _tabla(APPG.H.PROBLEMAS);
-  var max = 0;
-  t.filas.forEach(function (f) { var m = /P-(\d+)/.exec(String(f.Numero)); if (m) max = Math.max(max, Number(m[1])); });
-  var num = 'P-' + ('000' + (max + 1)).slice(-4);
+  var sh = _hoja(APPG.H.PROBLEMAS);
+  var ultima = sh.getLastRow();
+  var enc = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim(); });
+  var cNum = enc.indexOf('Numero'), cCod = enc.indexOf('Codigo'), cDet = enc.indexOf('Detalle'), cRes = enc.indexOf('Resuelto');
+  var desde = Math.max(2, ultima - 299), max = 0;
+  if (ultima >= 2) {
+    var filas = sh.getRange(desde, 1, ultima - desde + 1, enc.length).getValues();
+    for (var i = filas.length - 1; i >= 0; i--) {
+      var f = filas[i];
+      if (String(f[cCod]) === String(codigo) && String(f[cDet]) === String(detalle) && !_si(f[cRes])) return String(f[cNum]);   // ya está anotado y abierto
+      var m = /P-(\d+)/.exec(String(f[cNum])); if (m) max = Math.max(max, Number(m[1]));
+    }
+  }
+  var props = PropertiesService.getScriptProperties();
+  var guardado = Number(props.getProperty('PROBLEMA_ULTIMO') || 0);
+  var n = Math.max(max, guardado, ultima - 1) + 1;   // nunca menor que los renglones que ya hay (así no se repiten números)
+  props.setProperty('PROBLEMA_ULTIMO', String(n));
+  var num = 'P-' + (n < 10000 ? ('000' + n).slice(-4) : String(n));
   _agregar(APPG.H.PROBLEMAS, { Numero: num, FechaHora: _ahora(), Codigo: codigo, Quien: quien || '', Detalle: detalle, Resuelto: false });
   return num;
 }

@@ -1,5 +1,17 @@
 # Registro de cambios · App Gestores 2
 
+## App 2.16.0 + servidor 0.6.2 · 23-dic-2026 · Más rápida, diseño nuevo, "Solo voy a revisar", sonidos nuevos
+- **Rapidez (celular):** al entregar ya no espera al GPS (se pide al abrir la pantalla; máximo 2 s); el borrador se guarda 0.7 s después de la última letra (antes en cada letra, con foto y firma); la firma se convierte en imagen solo si cambió; la foto se muestra con un enlace interno (blob); la revisión de cada 45 s no redibuja si nada cambió ni mientras tocas; botones que responden al toque.
+- **Servidor 0.6.2 (`06_GESTOR` `_syncRapido`):** si la llamada rápida a OPERACIONES falla (403 desde la app), no se reintenta en 10 min salvo con ↻ Refrescar. El robot sigue cada minuto.
+- **Servidor 0.6.1 (`07_ROBOT`):** la copia "-OPS" de "Lo dejé en sucursal" que no existe en Operaciones queda LOCAL con nota a los 3 días; buscar en Operaciones ya no cuenta como intento si tarda.
+- **Servidor 0.6.0:** `07_ROBOT` ya no repite el aviso DIS-02; `06_GESTOR` `_problema` lee solo los últimos 300 y no duplica; `14_LIMPIEZA` (vista previa y archivo de APP_Problemas).
+- **Diseño:** tarjetas con sombra, encabezado con degradado, barra de abajo flotante, transición de "hoja" al cambiar de pantalla y animación al cerrar un pedido (sin animación con "reducir movimiento").
+- **Entrada e ícono nuevos (opción C · Crema):** mano FADERMEX y BOTICAN sobre crema; íconos en `v2/iconos/` (la app vieja no cambia).
+- **Solo voy a revisar:** entrar sin vehículo solo ese día; bloquea escanear, recolectar, entregar, dejar varios, registrar entrega y apartar; "Salir a ruta" desde el inicio sin cerrar sesión.
+- **Ruta del momento:** solo la ruta (horario, paradas, quién, qué lleva); los pendientes siguen en la pestaña Pendientes.
+- **Sonidos nuevos** (Web Audio): sube = bien, baja = no se pudo, melodía = llegó algo. Nuevos: cancelado y salir a ruta.
+- Archivos del servidor: `00_CONFIG`, `06_GESTOR` (necesita **versión nueva de la implementación**), `07_ROBOT`, `14_LIMPIEZA`.
+
 ## 0.5.9 · 26-nov-2026 · "Dejar camioneta" · "GESTOR ENTREGÓ A SUCURSAL" en Operaciones
 - **Dejar camioneta (salida normal):** en su inicio dice "🚐 Traes … desde … · Salida normal · destino" con el botón **Dejar camioneta**: foto del tablero, dónde la dejó y dónde quedaron las llaves (los tres obligatorios) y una nota opcional. WhatsApp **"DEJA CAMIONETA"**. En la bitácora queda `DEJADA` con hora, foto, lugar (GPS), dónde y llaves. Si la vuelve a tomar el mismo día, vuelve a pedir foto y destino (`13_CAMIONETA` `_dejarNormal`, `_salidaNormalAbierta`).
 - **Operaciones · ESTATUS (P4):** los pedidos con Dirección (E) "Sucursal …" y Fecha de Entrega (V) dicen **GESTOR ENTREGÓ A SUCURSAL (ENTREGADO)**. Sigue conteniendo "ENTREGADO" (colores, página de Operaciones, plazos y la app lo cuentan como entregado). Fórmula anterior en el repositorio OPERACIONES `docs/ESTATUS_formula.md`.
