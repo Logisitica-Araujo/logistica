@@ -10,7 +10,7 @@
  *     cada paso (borrador).
  *   • Cada error trae el código de ERRORES_Y_SOLUCIONES.md.
  ***********************************************************************/
-var VERSION_APP = '2.16.1';
+var VERSION_APP = '2.16.2';
 var API = window.APPG_API || '';
 var ESPERA_MS = 30000;
 var CADA_SEG = 45;          // cada cuánto revisa si hay tareas nuevas (con la app abierta)
@@ -319,11 +319,15 @@ function decidirPrimeraVista() {
   if (leer('debeCambiar') === '1') return vistaCambiarClave(true);
   if (!d.vehiculo || leer('dia') !== hoyTxt()) {
     // 2.16.0 · "Solo revisar": hoy entraste sin salir a ruta, no se vuelve a preguntar el vehículo
-    if (leer('revisar') === hoyTxt()) { if (!S.vista || S.vista === 'arranque') vistaInicio(); return; }
+    if (leer('revisar') === hoyTxt()) { if (primeraPantalla()) vistaInicio(); return; }
     return vistaVehiculo(true);
   }
-  if (!S.vista || S.vista === 'arranque') vistaInicio();
+  if (primeraPantalla()) vistaInicio();
 }
+/* 2.16.2 · ARREGLO: si entrabas con usuario y contraseña el mismo día en que ya habías elegido vehículo,
+   la app se quedaba en la pantalla de "Entrar" (no pasaba al inicio). La pantalla de entrar también cuenta
+   como "primera pantalla". */
+function primeraPantalla() { return !S.vista || S.vista === 'arranque' || S.vista === 'login'; }
 
 /* ==================== 2.16.0 · Modo "Solo revisar" ====================
    Para entrar sin salir a ruta (sin vehículo ni "a pie"): ver pedidos, lo que llevas, avisos, el manual.

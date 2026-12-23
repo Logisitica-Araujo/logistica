@@ -1,5 +1,8 @@
 # Registro de cambios · App Gestores 2
 
+## App 2.16.2 · 23-dic-2026 · Arreglo: después de "Entrar" se quedaba en la pantalla de entrar
+- Si alguien entraba con usuario y contraseña el mismo día en que ya había elegido vehículo (o "Solo voy a revisar"), la app no pasaba al inicio. Ahora sí (`decidirPrimeraVista` → `primeraPantalla`). Venía desde antes de la 2.16; se notó al probar el botón nuevo de cerrar sesión.
+
 ## App 2.16.1 · 23-dic-2026 · Colores BOTICAN/FADERMEX, cerrar sesión, sesión que no se pierde
 - **Colores** (adiós azul marino): Logística turquesa con Escanear azul claro; Facturación olivo con Escanear naranja. Se cambian con una palabra en `perfiles.js` (`PALETA`): olivo, turquesa o morado.
 - **Cerrar sesión**: botón arriba a la derecha del inicio (Logística y Facturación), con confirmación; no deja cerrar si hay algo por subir.
